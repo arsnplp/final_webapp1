@@ -1,0 +1,75 @@
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
+
+CREATE TABLE public.app_settings (
+  key character varying NOT NULL,
+  value jsonb NOT NULL,
+  description text,
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT app_settings_pkey PRIMARY KEY (key)
+);
+CREATE TABLE public.company_documents (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  title character varying NOT NULL,
+  content text NOT NULL,
+  type character varying NOT NULL,
+  category character varying,
+  is_active boolean DEFAULT true,
+  file_url text,
+  version integer DEFAULT 1,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT company_documents_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.emails (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  subject character varying NOT NULL,
+  body_preview character varying,
+  sender_email character varying NOT NULL,
+  sender_name character varying,
+  gmail_message_id character varying NOT NULL UNIQUE,
+  gmail_thread_id character varying NOT NULL,
+  gmail_draft_id character varying,
+  gmail_labels jsonb DEFAULT '[]'::jsonb,
+  label_id uuid,
+  status character varying DEFAULT 'inbox'::character varying CHECK (status::text = ANY (ARRAY['inbox'::character varying, 'needs_review'::character varying, 'draft'::character varying, 'sent'::character varying, 'archived'::character varying]::text[])),
+  has_attachments boolean DEFAULT false,
+  attachment_count integer DEFAULT 0,
+  received_at timestamp with time zone DEFAULT now(),
+  processed_at timestamp with time zone,
+  sent_at timestamp with time zone,
+  is_read boolean DEFAULT false,
+  is_starred boolean DEFAULT false,
+  ai_confidence character varying,
+  ai_can_respond boolean,
+  ai_reason text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT emails_pkey PRIMARY KEY (id),
+  CONSTRAINT emails_label_id_fkey FOREIGN KEY (label_id) REFERENCES public.labels(id)
+);
+CREATE TABLE public.labels (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  name character varying NOT NULL UNIQUE,
+  description text NOT NULL,
+  color character varying DEFAULT '#3B82F6'::character varying,
+  icon character varying DEFAULT 'tag'::character varying,
+  is_active boolean DEFAULT true,
+  email_count integer DEFAULT 0,
+  last_used_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT labels_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.notifications (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  email_id uuid,
+  type character varying NOT NULL,
+  title character varying NOT NULL,
+  message text,
+  is_read boolean DEFAULT false,
+  read_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT notifications_pkey PRIMARY KEY (id),
+  CONSTRAINT notifications_email_id_fkey FOREIGN KEY (email_id) REFERENCES public.emails(id)
+);
