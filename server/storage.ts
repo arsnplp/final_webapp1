@@ -1,17 +1,15 @@
 import { db } from "./db";
-import { users, emails, labels } from "@shared/schema";
+import { emails, labels, appSettings, companyDocuments, notifications } from "@shared/schema";
 import type { 
-  User, InsertUser, Email, InsertEmail, Label, InsertLabel,
+  Email, InsertEmail, Label, InsertLabel,
+  AppSetting, InsertAppSetting, CompanyDocument, InsertCompanyDocument,
+  Notification, InsertNotification,
   DashboardStats, WeeklyVolume, CategoryDistribution, AISummary, SidebarStats 
 } from "@shared/schema";
-import { eq, desc, and, not, isNull, sql } from "drizzle-orm";
-import { randomUUID } from "crypto";
+import { eq, desc, and, sql, count } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
-  
+  // Emails
   getEmails(): Promise<Email[]>;
   getEmailById(id: string): Promise<Email | undefined>;
   getEmailByGmailId(gmailMessageId: string): Promise<Email | undefined>;
@@ -19,9 +17,13 @@ export interface IStorage {
   updateEmail(id: string, data: Partial<Email>): Promise<Email | undefined>;
   upsertEmailByGmailId(email: InsertEmail): Promise<Email>;
   
+  // Labels
   getLabels(): Promise<Label[]>;
+  getLabelById(id: string): Promise<Label | undefined>;
   createLabel(label: InsertLabel): Promise<Label>;
+  updateLabel(id: string, data: Partial<Label>): Promise<Label | undefined>;
   
+  // Dashboard
   getDashboardStats(): Promise<DashboardStats>;
   getWeeklyVolume(): Promise<WeeklyVolume[]>;
   getCategoryDistribution(): Promise<CategoryDistribution[]>;
@@ -30,21 +32,7 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  async getUser(id: string): Promise<User | undefined> {
-    const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
-    return result[0];
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const result = await db.select().from(users).where(eq(users.username, username)).limit(1);
-    return result[0];
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const result = await db.insert(users).values(insertUser).returning();
-    return result[0];
-  }
-
+  // Email methods
   async getEmails(): Promise<Email[]> {
     return await db.select().from(emails).orderBy(desc(emails.receivedAt));
   }
@@ -65,7 +53,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateEmail(id: string, data: Partial<Email>): Promise<Email | undefined> {
-    const result = await db.update(emails).set(data).where(eq(emails.id, id)).returning();
+    const result = await db.update(emails)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(emails.id, id))
+      .returning();
     return result[0];
   }
 
@@ -75,8 +66,11 @@ export class DatabaseStorage implements IStorage {
       const updated = await db.update(emails)
         .set({
           subject: email.subject,
-          snippet: email.snippet,
-          body: email.body,
+          bodyPreview: email.bodyPreview,
+          gmailLabels: email.gmailLabels,
+          isRead: email.isRead,
+          isStarred: email.isStarred,
+          updatedAt: new Date(),
         })
         .where(eq(emails.gmailMessageId, email.gmailMessageId))
         .returning();
@@ -85,8 +79,14 @@ export class DatabaseStorage implements IStorage {
     return await this.createEmail(email);
   }
 
+  // Label methods
   async getLabels(): Promise<Label[]> {
-    return await db.select().from(labels);
+    return await db.select().from(labels).orderBy(labels.name);
+  }
+
+  async getLabelById(id: string): Promise<Label | undefined> {
+    const result = await db.select().from(labels).where(eq(labels.id, id)).limit(1);
+    return result[0];
   }
 
   async createLabel(label: InsertLabel): Promise<Label> {
@@ -94,21 +94,30 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async updateLabel(id: string, data: Partial<Label>): Promise<Label | undefined> {
+    const result = await db.update(labels)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(labels.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // Dashboard methods
   async getDashboardStats(): Promise<DashboardStats> {
     const allEmails = await db.select().from(emails);
     
-    const inbox = allEmails.filter(e => !e.isSpam && !e.isTrash && e.status !== "sent" && e.status !== "draft");
-    const processed = allEmails.filter(e => e.status === "read" || e.status === "sent");
-    const pending = allEmails.filter(e => e.status === "unread" || e.status === "needs_review");
-    
+    const inboxEmails = allEmails.filter(e => e.status === "inbox");
+    const processedEmails = allEmails.filter(e => e.status === "sent" || e.status === "archived");
+    const pendingEmails = allEmails.filter(e => e.status === "needs_review");
+
     return {
-      emailsEntrants: inbox.length,
+      emailsEntrants: inboxEmails.length,
       emailsEntrantsTrend: 15,
-      emailsTraites: processed.length,
+      emailsTraites: processedEmails.length,
       emailsTraitesTrend: -8,
       tempsReponseMoyen: 8,
       tempsReponseMoyenTrend: 25,
-      emailsEnAttente: pending.length,
+      emailsEnAttente: pendingEmails.length,
       emailsEnAttenteTrend: 0,
     };
   }
@@ -126,38 +135,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCategoryDistribution(): Promise<CategoryDistribution[]> {
-    const allEmails = await db.select().from(emails);
-    const labelsData = await this.getLabels();
-    
-    const distribution: CategoryDistribution[] = [];
-    const labelCounts = new Map<string, number>();
-    
-    allEmails.forEach(email => {
-      const labelId = email.labelId || "autres";
-      labelCounts.set(labelId, (labelCounts.get(labelId) || 0) + 1);
-    });
-    
-    labelsData.forEach(label => {
-      const count = labelCounts.get(label.id) || 0;
-      if (count > 0) {
-        distribution.push({
-          name: label.name,
-          value: count,
-          color: label.color,
-        });
-      }
-    });
-    
-    const autresCount = labelCounts.get("autres") || 0;
-    if (autresCount > 0 || distribution.length === 0) {
-      distribution.push({
-        name: "Autres",
-        value: autresCount || allEmails.length,
-        color: "#94a3b8",
-      });
+    const allLabels = await this.getLabels();
+    const allEmails = await this.getEmails();
+
+    if (allLabels.length === 0) {
+      return [{ name: "Autres", value: allEmails.length || 0, color: "#94a3b8" }];
     }
-    
-    return distribution;
+
+    const distribution = allLabels.map(label => ({
+      name: label.name,
+      value: allEmails.filter(e => e.labelId === label.id).length,
+      color: label.color || "#3B82F6",
+    }));
+
+    const unlabeled = allEmails.filter(e => !e.labelId).length;
+    if (unlabeled > 0) {
+      distribution.push({ name: "Non catégorisé", value: unlabeled, color: "#94a3b8" });
+    }
+
+    return distribution.filter(d => d.value > 0);
   }
 
   async getAISummary(): Promise<AISummary[]> {
@@ -179,12 +175,12 @@ export class DatabaseStorage implements IStorage {
     const allEmails = await db.select().from(emails);
     
     return {
-      inbox: allEmails.filter(e => !e.isSpam && !e.isTrash && e.status !== "sent" && e.status !== "draft").length,
-      favorites: allEmails.filter(e => e.isFavorite && !e.isTrash).length,
+      inbox: allEmails.filter(e => e.status === "inbox").length,
+      starred: allEmails.filter(e => e.isStarred).length,
       drafts: allEmails.filter(e => e.status === "draft").length,
       sent: allEmails.filter(e => e.status === "sent").length,
-      spam: allEmails.filter(e => e.isSpam && !e.isTrash).length,
-      trash: allEmails.filter(e => e.isTrash).length,
+      archived: allEmails.filter(e => e.status === "archived").length,
+      needsReview: allEmails.filter(e => e.status === "needs_review").length,
     };
   }
 }

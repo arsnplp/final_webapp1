@@ -1,61 +1,102 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer, jsonb, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const appSettings = pgTable("app_settings", {
+  key: varchar("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  description: text("description"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-export const emails = pgTable("emails", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  gmailMessageId: text("gmail_message_id").notNull().unique(),
-  gmailThreadId: text("gmail_thread_id").notNull(),
-  subject: text("subject").notNull().default(""),
-  senderEmail: text("sender_email").notNull(),
-  senderName: text("sender_name").notNull(),
-  snippet: text("snippet").notNull().default(""),
-  body: text("body").notNull().default(""),
-  receivedAt: timestamp("received_at").notNull().defaultNow(),
-  status: text("status").notNull().default("unread"),
-  labelId: varchar("label_id"),
-  isFavorite: boolean("is_favorite").notNull().default(false),
-  isSpam: boolean("is_spam").notNull().default(false),
-  isTrash: boolean("is_trash").notNull().default(false),
-  gmailDraftId: text("gmail_draft_id"),
+export const companyDocuments = pgTable("company_documents", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title").notNull(),
+  content: text("content").notNull(),
+  type: varchar("type").notNull(),
+  category: varchar("category"),
+  isActive: boolean("is_active").default(true),
+  fileUrl: text("file_url"),
+  version: integer("version").default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
 export const labels = pgTable("labels", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  color: text("color").notNull().default("#7B3FF2"),
-  icon: text("icon").notNull().default("hash"),
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull().unique(),
+  description: text("description").notNull(),
+  color: varchar("color").default("#3B82F6"),
+  icon: varchar("icon").default("tag"),
+  isActive: boolean("is_active").default(true),
+  emailCount: integer("email_count").default(0),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const emails = pgTable("emails", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  subject: varchar("subject").notNull(),
+  bodyPreview: varchar("body_preview"),
+  senderEmail: varchar("sender_email").notNull(),
+  senderName: varchar("sender_name"),
+  gmailMessageId: varchar("gmail_message_id").notNull().unique(),
+  gmailThreadId: varchar("gmail_thread_id").notNull(),
+  gmailDraftId: varchar("gmail_draft_id"),
+  gmailLabels: jsonb("gmail_labels").default([]),
+  labelId: uuid("label_id").references(() => labels.id),
+  status: varchar("status").default("inbox"),
+  hasAttachments: boolean("has_attachments").default(false),
+  attachmentCount: integer("attachment_count").default(0),
+  receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow(),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  isRead: boolean("is_read").default(false),
+  isStarred: boolean("is_starred").default(false),
+  aiConfidence: varchar("ai_confidence"),
+  aiCanRespond: boolean("ai_can_respond"),
+  aiReason: text("ai_reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-export const insertEmailSchema = createInsertSchema(emails).omit({
-  id: true,
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  emailId: uuid("email_id").references(() => emails.id),
+  type: varchar("type").notNull(),
+  title: varchar("title").notNull(),
+  message: text("message"),
+  isRead: boolean("is_read").default(false),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-export const insertLabelSchema = createInsertSchema(labels).omit({
-  id: true,
-});
+// Insert schemas
+export const insertAppSettingSchema = createInsertSchema(appSettings);
+export const insertCompanyDocumentSchema = createInsertSchema(companyDocuments).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertLabelSchema = createInsertSchema(labels).omit({ id: true, createdAt: true, updatedAt: true, emailCount: true, lastUsedAt: true });
+export const insertEmailSchema = createInsertSchema(emails).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+// Types
+export type AppSetting = typeof appSettings.$inferSelect;
+export type InsertAppSetting = z.infer<typeof insertAppSettingSchema>;
 
-export type InsertEmail = z.infer<typeof insertEmailSchema>;
-export type Email = typeof emails.$inferSelect;
+export type CompanyDocument = typeof companyDocuments.$inferSelect;
+export type InsertCompanyDocument = z.infer<typeof insertCompanyDocumentSchema>;
 
-export type InsertLabel = z.infer<typeof insertLabelSchema>;
 export type Label = typeof labels.$inferSelect;
+export type InsertLabel = z.infer<typeof insertLabelSchema>;
 
+export type Email = typeof emails.$inferSelect;
+export type InsertEmail = z.infer<typeof insertEmailSchema>;
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+
+// Dashboard types (for API responses)
 export interface DashboardStats {
   emailsEntrants: number;
   emailsEntrantsTrend: number;
@@ -90,9 +131,9 @@ export interface AISummary {
 
 export interface SidebarStats {
   inbox: number;
-  favorites: number;
+  starred: number;
   drafts: number;
   sent: number;
-  spam: number;
-  trash: number;
+  archived: number;
+  needsReview: number;
 }

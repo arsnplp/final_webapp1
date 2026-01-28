@@ -16,11 +16,11 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 const pageConfig: Record<string, { title: string; filter: (email: Email) => boolean }> = {
   "/inbox": { 
     title: "Boîte de réception", 
-    filter: (e) => !e.isSpam && !e.isTrash && e.status !== "sent" && e.status !== "draft"
+    filter: (e) => e.status === "inbox"
   },
-  "/favorites": { 
+  "/starred": { 
     title: "Favoris", 
-    filter: (e) => e.isFavorite && !e.isTrash
+    filter: (e) => e.isStarred === true
   },
   "/drafts": { 
     title: "Brouillons", 
@@ -30,13 +30,13 @@ const pageConfig: Record<string, { title: string; filter: (email: Email) => bool
     title: "Envoyés", 
     filter: (e) => e.status === "sent"
   },
-  "/spam": { 
-    title: "Spams", 
-    filter: (e) => e.isSpam && !e.isTrash
+  "/needs-review": { 
+    title: "À traiter", 
+    filter: (e) => e.status === "needs_review"
   },
-  "/trash": { 
-    title: "Corbeille", 
-    filter: (e) => e.isTrash
+  "/archived": { 
+    title: "Archivés", 
+    filter: (e) => e.status === "archived"
   },
 };
 
@@ -160,17 +160,20 @@ function EmptyState() {
 
 function EmailItem({ email, labels }: { email: Email; labels: Label[] }) {
   const label = labels.find(l => l.id === email.labelId);
-  const initials = email.senderName
+  const senderName = email.senderName || email.senderEmail;
+  const initials = senderName
     .split(" ")
     .map(n => n[0])
     .join("")
     .toUpperCase()
     .slice(0, 2);
 
+  const isUnread = !email.isRead;
+
   return (
     <Card 
       className={`border border-border/50 bg-card/80 hover-elevate cursor-pointer transition-all ${
-        email.status === "unread" ? "bg-primary/5 border-primary/20" : ""
+        isUnread ? "bg-primary/5 border-primary/20" : ""
       }`}
       data-testid={`email-item-${email.id}`}
     >
@@ -181,10 +184,10 @@ function EmailItem({ email, labels }: { email: Email; labels: Label[] }) {
           <Button 
             variant="ghost" 
             size="icon" 
-            className={email.isFavorite ? "text-warning" : "text-muted-foreground"}
+            className={email.isStarred ? "text-warning" : "text-muted-foreground"}
             data-testid={`button-star-${email.id}`}
           >
-            <Star size={16} fill={email.isFavorite ? "currentColor" : "none"} />
+            <Star size={16} fill={email.isStarred ? "currentColor" : "none"} />
           </Button>
 
           <Avatar className="h-10 w-10">
@@ -195,34 +198,34 @@ function EmailItem({ email, labels }: { email: Email; labels: Label[] }) {
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className={`text-sm truncate ${email.status === "unread" ? "font-semibold text-foreground" : "font-medium text-foreground"}`} data-testid={`text-sender-${email.id}`}>
-                {email.senderName}
+              <span className={`text-sm truncate ${isUnread ? "font-semibold text-foreground" : "font-medium text-foreground"}`} data-testid={`text-sender-${email.id}`}>
+                {senderName}
               </span>
               {label && (
                 <Badge 
                   variant="outline" 
                   className="text-xs px-2 py-0"
                   style={{ 
-                    borderColor: label.color, 
-                    color: label.color,
-                    backgroundColor: `${label.color}10`
+                    borderColor: label.color || "#3B82F6", 
+                    color: label.color || "#3B82F6",
+                    backgroundColor: `${label.color || "#3B82F6"}10`
                   }}
                 >
                   {label.name}
                 </Badge>
               )}
             </div>
-            <p className={`text-sm truncate ${email.status === "unread" ? "font-medium text-foreground" : "text-foreground"}`} data-testid={`text-subject-${email.id}`}>
+            <p className={`text-sm truncate ${isUnread ? "font-medium text-foreground" : "text-foreground"}`} data-testid={`text-subject-${email.id}`}>
               {email.subject}
             </p>
             <p className="text-sm text-muted-foreground truncate" data-testid={`text-snippet-${email.id}`}>
-              {email.snippet}
+              {email.bodyPreview}
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs text-muted-foreground" data-testid={`text-date-${email.id}`}>
-              {formatDistanceToNow(new Date(email.receivedAt), { addSuffix: true, locale: fr })}
+              {email.receivedAt && formatDistanceToNow(new Date(email.receivedAt), { addSuffix: true, locale: fr })}
             </span>
             <Button 
               variant="ghost" 

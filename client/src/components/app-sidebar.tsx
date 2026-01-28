@@ -21,14 +21,15 @@ import {
   Star,
   FileText,
   Send,
-  AlertOctagon,
-  Trash2,
+  Archive,
+  AlertTriangle,
   Plus,
   Settings,
   ShoppingCart,
-  RefreshCcw,
-  Hash,
-  HelpCircle,
+  Package,
+  RotateCcw,
+  Headphones,
+  Tag,
   ChevronUp,
 } from "lucide-react";
 import type { Label, SidebarStats } from "@shared/schema";
@@ -36,18 +37,19 @@ import type { Label, SidebarStats } from "@shared/schema";
 const mainNavItems = [
   { title: "Tableau de Bord", url: "/", icon: LayoutDashboard, countKey: null },
   { title: "Boîte de réception", url: "/inbox", icon: Inbox, countKey: "inbox" },
-  { title: "Favoris", url: "/favorites", icon: Star, countKey: "favorites" },
+  { title: "Favoris", url: "/starred", icon: Star, countKey: "starred" },
+  { title: "À traiter", url: "/needs-review", icon: AlertTriangle, countKey: "needsReview" },
   { title: "Brouillons", url: "/drafts", icon: FileText, countKey: "drafts" },
   { title: "Envoyés", url: "/sent", icon: Send, countKey: "sent" },
-  { title: "Spams", url: "/spam", icon: AlertOctagon, countKey: "spam" },
-  { title: "Corbeille", url: "/trash", icon: Trash2, countKey: null },
+  { title: "Archivés", url: "/archived", icon: Archive, countKey: "archived" },
 ];
 
 const labelIcons: Record<string, React.ElementType> = {
   "shopping-cart": ShoppingCart,
-  "refresh-ccw": RefreshCcw,
-  "hash": Hash,
-  "help-circle": HelpCircle,
+  "package": Package,
+  "rotate-ccw": RotateCcw,
+  "headphones": Headphones,
+  "tag": Tag,
 };
 
 export function AppSidebar() {
@@ -91,23 +93,22 @@ export function AppSidebar() {
             <SidebarMenu>
               {mainNavItems.map((item) => {
                 const isActive = location === item.url;
-                const count = item.countKey && stats ? (stats as any)[item.countKey] : null;
+                const count = item.countKey ? (stats as any)?.[item.countKey] : null;
                 
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
+                    <SidebarMenuButton 
+                      asChild 
                       isActive={isActive}
-                      className={isActive ? 'bg-primary text-primary-foreground' : 'text-sidebar-foreground'}
-                      data-testid={`nav-item-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      className={isActive ? "bg-primary/10 text-primary border-l-2 border-primary" : ""}
                     >
-                      <Link href={item.url}>
+                      <Link href={item.url} data-testid={`link-${item.url.replace("/", "") || "dashboard"}`}>
                         <item.icon size={18} />
                         <span>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
                     {count !== null && count > 0 && (
-                      <SidebarMenuBadge className={isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}>
+                      <SidebarMenuBadge className="bg-primary/10 text-primary">
                         {count}
                       </SidebarMenuBadge>
                     )}
@@ -119,12 +120,12 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel className="text-muted-foreground text-xs uppercase tracking-wider flex items-center justify-between gap-2 px-3">
+          <SidebarGroupLabel className="flex items-center justify-between">
             <span>Étiquettes</span>
             <Button 
               variant="ghost" 
               size="icon" 
-              className="text-muted-foreground"
+              className="h-5 w-5"
               data-testid="button-add-label"
             >
               <Plus size={14} />
@@ -133,60 +134,62 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {labelsLoading ? (
-                <>
-                  <SidebarMenuItem>
-                    <Skeleton className="h-8 w-full" />
+                [...Array(3)].map((_, i) => (
+                  <SidebarMenuItem key={i}>
+                    <div className="flex items-center gap-2 px-2 py-1.5">
+                      <Skeleton className="w-3 h-3 rounded-full" />
+                      <Skeleton className="h-4 w-24" />
+                    </div>
                   </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <Skeleton className="h-8 w-full" />
-                  </SidebarMenuItem>
-                </>
-              ) : (
-                labels?.map((label) => {
-                  const IconComponent = labelIcons[label.icon] || Hash;
+                ))
+              ) : labels && labels.length > 0 ? (
+                labels.filter(l => l.isActive).map((label) => {
+                  const IconComponent = labelIcons[label.icon || "tag"] || Tag;
                   return (
                     <SidebarMenuItem key={label.id}>
-                      <SidebarMenuButton
-                        asChild
-                        className="text-sidebar-foreground"
-                        data-testid={`label-item-${label.name.toLowerCase().replace(/\s+/g, '-')}`}
-                      >
-                        <Link href={`/label/${label.id}`}>
+                      <SidebarMenuButton asChild>
+                        <Link 
+                          href={`/label/${label.id}`}
+                          data-testid={`link-label-${label.id}`}
+                        >
                           <div 
-                            className="w-2 h-2 rounded-full mr-1" 
-                            style={{ backgroundColor: label.color }}
+                            className="w-3 h-3 rounded-full shrink-0" 
+                            style={{ backgroundColor: label.color || "#3B82F6" }}
                           />
-                          <IconComponent size={16} />
-                          <span>{label.name}</span>
+                          <span className="truncate">{label.name}</span>
                         </Link>
                       </SidebarMenuButton>
+                      {label.emailCount && label.emailCount > 0 && (
+                        <SidebarMenuBadge>{label.emailCount}</SidebarMenuBadge>
+                      )}
                     </SidebarMenuItem>
                   );
                 })
+              ) : (
+                <SidebarMenuItem>
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    Aucune étiquette
+                  </div>
+                </SidebarMenuItem>
               )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border p-3">
+      <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton 
-              className="text-sidebar-foreground"
-              data-testid="nav-item-reduce"
-            >
-              <ChevronUp size={18} />
-              <span>Réduire</span>
+            <SidebarMenuButton asChild>
+              <button className="w-full" data-testid="button-collapse">
+                <ChevronUp size={18} />
+                <span>Réduire</span>
+              </button>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton 
-              asChild
-              className="text-sidebar-foreground"
-              data-testid="nav-item-settings"
-            >
-              <Link href="/settings">
+            <SidebarMenuButton asChild>
+              <Link href="/settings" data-testid="link-settings">
                 <Settings size={18} />
                 <span>Paramètres</span>
               </Link>

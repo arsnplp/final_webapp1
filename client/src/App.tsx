@@ -15,11 +15,11 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/inbox" component={InboxPage} />
-      <Route path="/favorites" component={InboxPage} />
+      <Route path="/starred" component={InboxPage} />
+      <Route path="/needs-review" component={InboxPage} />
       <Route path="/drafts" component={InboxPage} />
       <Route path="/sent" component={InboxPage} />
-      <Route path="/spam" component={InboxPage} />
-      <Route path="/trash" component={InboxPage} />
+      <Route path="/archived" component={InboxPage} />
       <Route path="/label/:id" component={InboxPage} />
       <Route component={NotFound} />
     </Switch>

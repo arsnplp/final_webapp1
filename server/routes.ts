@@ -21,14 +21,13 @@ export async function registerRoutes(
           subject: email.subject,
           senderEmail: email.senderEmail,
           senderName: email.senderName,
-          snippet: email.snippet,
-          body: email.body,
+          bodyPreview: email.snippet,
           receivedAt: new Date(email.receivedAt),
-          status: email.labelIds.includes("UNREAD") ? "unread" : "read",
+          status: "inbox",
           labelId: null,
-          isFavorite: email.labelIds.includes("STARRED"),
-          isSpam: email.labelIds.includes("SPAM"),
-          isTrash: email.labelIds.includes("TRASH"),
+          isRead: !email.labelIds.includes("UNREAD"),
+          isStarred: email.labelIds.includes("STARRED"),
+          gmailLabels: email.labelIds,
           gmailDraftId: null,
         });
         syncedEmails.push(synced);
@@ -38,7 +37,6 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Gmail sync error:", error);
       
-      // Provide helpful error messages
       let message = error.message || "Failed to sync Gmail";
       if (message.includes("Insufficient Permission")) {
         message = "Permissions Gmail insuffisantes. L'intégration actuelle ne permet pas de lire la boîte de réception. Veuillez reconnecter Gmail avec les permissions 'Lire les emails'.";
@@ -51,7 +49,6 @@ export async function registerRoutes(
   // Load sample demo data
   app.post("/api/demo/load", async (req, res) => {
     try {
-      // Check if demo data already exists
       const existingEmails = await storage.getEmails();
       if (existingEmails.length > 0) {
         return res.json({ 
@@ -62,95 +59,101 @@ export async function registerRoutes(
         });
       }
 
-      // Create demo labels
-      const labelColors = [
-        { name: "Achats", color: "#10b981" },
-        { name: "Commandes", color: "#3b82f6" },
-        { name: "Remboursements", color: "#f59e0b" },
-        { name: "Support", color: "#8b5cf6" },
-        { name: "Autres", color: "#94a3b8" },
+      // Create demo labels with descriptions
+      const labelData = [
+        { name: "Achats", description: "Emails liés aux achats et confirmations", color: "#10b981", icon: "shopping-cart" },
+        { name: "Commandes", description: "Questions et suivi de commandes", color: "#3b82f6", icon: "package" },
+        { name: "Remboursements", description: "Demandes de remboursement", color: "#f59e0b", icon: "rotate-ccw" },
+        { name: "Support", description: "Support technique et aide", color: "#8b5cf6", icon: "headphones" },
+        { name: "Autres", description: "Autres demandes", color: "#94a3b8", icon: "tag" },
       ];
 
       const createdLabels = [];
-      for (const labelData of labelColors) {
-        const label = await storage.createLabel(labelData);
-        createdLabels.push(label);
+      for (const label of labelData) {
+        const created = await storage.createLabel(label);
+        createdLabels.push(created);
       }
 
-      // Create demo emails with unique Gmail IDs
+      // Create demo emails
+      const timestamp = Date.now();
       const demoEmails = [
         {
-          gmailMessageId: `demo_${Date.now()}_1`,
+          gmailMessageId: `demo_${timestamp}_1`,
           gmailThreadId: `thread_demo_1`,
           subject: "Question sur ma commande #12345",
           senderEmail: "marie.dupont@example.com",
           senderName: "Marie Dupont",
-          snippet: "Bonjour, je voudrais savoir quand ma commande sera livrée. J'ai passé la commande il y a 5 jours...",
-          body: "Bonjour,\n\nJe voudrais savoir quand ma commande sera livrée. J'ai passé la commande il y a 5 jours et je n'ai toujours pas reçu de notification d'expédition.\n\nMerci d'avance,\nMarie Dupont",
+          bodyPreview: "Bonjour, je voudrais savoir quand ma commande sera livrée. J'ai passé la commande il y a 5 jours...",
           receivedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
-          status: "unread" as const,
+          status: "inbox",
           labelId: createdLabels[1]?.id || null,
+          isRead: false,
+          isStarred: false,
         },
         {
-          gmailMessageId: `demo_${Date.now()}_2`,
+          gmailMessageId: `demo_${timestamp}_2`,
           gmailThreadId: `thread_demo_2`,
           subject: "Demande de remboursement - Article défectueux",
           senderEmail: "jean.martin@example.com",
           senderName: "Jean Martin",
-          snippet: "J'ai reçu un article défectueux et je souhaiterais obtenir un remboursement...",
-          body: "Bonjour,\n\nJ'ai reçu un article défectueux (référence ABC123) et je souhaiterais obtenir un remboursement.\n\nPouvez-vous me donner les instructions pour retourner l'article ?\n\nCordialement,\nJean Martin",
+          bodyPreview: "J'ai reçu un article défectueux et je souhaiterais obtenir un remboursement...",
           receivedAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
-          status: "unread" as const,
+          status: "needs_review",
           labelId: createdLabels[2]?.id || null,
+          isRead: false,
+          isStarred: false,
         },
         {
-          gmailMessageId: `demo_${Date.now()}_3`,
+          gmailMessageId: `demo_${timestamp}_3`,
           gmailThreadId: `thread_demo_3`,
           subject: "Problème de connexion à mon compte",
           senderEmail: "sophie.bernard@example.com",
           senderName: "Sophie Bernard",
-          snippet: "Je n'arrive plus à me connecter à mon compte depuis ce matin...",
-          body: "Bonjour,\n\nJe n'arrive plus à me connecter à mon compte depuis ce matin. J'ai essayé de réinitialiser mon mot de passe mais je ne reçois pas l'email.\n\nPouvez-vous m'aider ?\n\nMerci,\nSophie Bernard",
+          bodyPreview: "Je n'arrive plus à me connecter à mon compte depuis ce matin...",
           receivedAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
-          status: "read" as const,
+          status: "inbox",
           labelId: createdLabels[3]?.id || null,
+          isRead: true,
+          isStarred: false,
         },
         {
-          gmailMessageId: `demo_${Date.now()}_4`,
+          gmailMessageId: `demo_${timestamp}_4`,
           gmailThreadId: `thread_demo_4`,
           subject: "Confirmation d'achat - Merci !",
           senderEmail: "pierre.leblanc@example.com",
           senderName: "Pierre Leblanc",
-          snippet: "Merci pour la livraison rapide ! Je suis très satisfait de mon achat...",
-          body: "Bonjour,\n\nMerci pour la livraison rapide ! Je suis très satisfait de mon achat. Le produit correspond exactement à la description.\n\nJe reviendrai certainement acheter chez vous !\n\nPierre Leblanc",
+          bodyPreview: "Merci pour la livraison rapide ! Je suis très satisfait de mon achat...",
           receivedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
-          status: "read" as const,
+          status: "archived",
           labelId: createdLabels[0]?.id || null,
-          isFavorite: true,
+          isRead: true,
+          isStarred: true,
         },
         {
-          gmailMessageId: `demo_${Date.now()}_5`,
+          gmailMessageId: `demo_${timestamp}_5`,
           gmailThreadId: `thread_demo_5`,
           subject: "Disponibilité produit XYZ-789",
           senderEmail: "camille.moreau@example.com",
           senderName: "Camille Moreau",
-          snippet: "Bonjour, le produit XYZ-789 sera-t-il bientôt disponible ?",
-          body: "Bonjour,\n\nJe souhaiterais commander le produit XYZ-789 mais il est actuellement indisponible.\n\nPouvez-vous me dire quand il sera de nouveau en stock ?\n\nMerci,\nCamille Moreau",
+          bodyPreview: "Bonjour, le produit XYZ-789 sera-t-il bientôt disponible ?",
           receivedAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
-          status: "read" as const,
+          status: "inbox",
           labelId: createdLabels[4]?.id || null,
+          isRead: true,
+          isStarred: false,
         },
         {
-          gmailMessageId: `demo_${Date.now()}_6`,
+          gmailMessageId: `demo_${timestamp}_6`,
           gmailThreadId: `thread_demo_6`,
           subject: "Modification de commande urgente",
           senderEmail: "lucas.petit@example.com",
           senderName: "Lucas Petit",
-          snippet: "J'ai fait une erreur dans mon adresse de livraison, pouvez-vous modifier...",
-          body: "Bonjour,\n\nJ'ai fait une erreur dans mon adresse de livraison pour la commande #54321. Pouvez-vous la modifier avant l'expédition ?\n\nNouvelle adresse: 15 rue des Lilas, 75011 Paris\n\nMerci d'urgence,\nLucas Petit",
+          bodyPreview: "J'ai fait une erreur dans mon adresse de livraison, pouvez-vous modifier...",
           receivedAt: new Date(Date.now() - 1 * 60 * 60 * 1000),
-          status: "unread" as const,
+          status: "needs_review",
           labelId: createdLabels[1]?.id || null,
+          isRead: false,
+          isStarred: true,
         },
       ];
 
@@ -267,7 +270,6 @@ export async function registerRoutes(
     }
   });
 
-  // Gmail connection status
   app.get("/api/gmail/status", async (req, res) => {
     try {
       await fetchGmailLabels();
