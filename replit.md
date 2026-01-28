@@ -67,28 +67,45 @@ Key API endpoints:
 
 ## Gmail Integration
 
-The application connects to Gmail using the Replit connector (googleapis package).
+The application connects to Gmail using a portable Google OAuth system.
 
 **Architecture**:
 - Inbox, Starred, Drafts, Archived: Read directly from Gmail API (no storage)
 - "À traiter" (needs_review): Stored in database for workflow processing
 - The app does NOT store all emails - only those being processed by the AI workflow
 
-**API Endpoints**:
+**Portable OAuth System**:
+- Users configure their own Google Cloud OAuth credentials
+- Works on any platform (Replit, Vercel, local development)
+- OAuth tokens stored in database (oauth_tokens table) with automatic refresh
+- Fallback to Replit connector if available and no custom OAuth configured
+
+**OAuth Setup (via Settings page)**:
+1. Go to /settings → Intégrations tab
+2. Click "Configurer" to show OAuth form
+3. Copy the callback URL provided
+4. Create OAuth 2.0 credentials in Google Cloud Console
+5. Add callback URL as authorized redirect URI
+6. Enable Gmail API with gmail.readonly scope
+7. Enter Client ID and Client Secret, then save
+8. Click "Connecter mon Gmail" to authorize
+
+**OAuth API Endpoints**:
+- GET /api/auth/google/config - Get OAuth configuration status
+- POST /api/auth/google/config - Save Client ID and Secret
+- GET /api/auth/google - Get OAuth authorization URL
+- GET /api/auth/google/callback - Handle OAuth callback
+- GET /api/auth/google/status - Check connection status
+- POST /api/auth/google/disconnect - Disconnect account
+
+**Gmail API Endpoints**:
 - GET /api/gmail/inbox - Direct read from Gmail inbox
 - GET /api/gmail/starred - Direct read starred emails
 - GET /api/gmail/drafts - Direct read drafts
 - GET /api/gmail/archived - Direct read archived emails
 
-**Current Limitations**: 
-- The Gmail integration has limited scopes for add-ons only
-- `gmail.readonly` scope is required but not currently available
-- Reconnect Gmail with full permissions to enable inbox reading
-
-**Available Gmail Permissions**:
-- gmail.send - Send emails
-- gmail.labels - Manage labels
-- gmail.addons.current.message.readonly - Read current message (add-on context only)
+**Required Gmail Scope**:
+- gmail.readonly - Read all emails (required for inbox access)
 
 ## External Dependencies
 
@@ -142,3 +159,6 @@ To load demo data:
 
 ### users table
 - id, username, password
+
+### oauth_tokens table
+- id, provider, accessToken, refreshToken, expiresAt, scope, email
