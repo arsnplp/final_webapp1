@@ -3,6 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, checkGmailConnection } from "./gmail";
 import { getAuthUrl, exchangeCodeForTokens, isGoogleConnected, disconnectGoogle, getOAuthConfig, getRedirectUri } from "./oauth";
+import Anthropic from "@anthropic-ai/sdk";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -550,6 +551,58 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  // AI text improvement route
+  app.post("/api/ai/boost-message", async (req, res) => {
+    try {
+      const { message } = req.body;
+      
+      if (!message || typeof message !== 'string' || message.trim().length === 0) {
+        return res.status(400).json({ error: "Le message est requis" });
+      }
+      
+      if (!process.env.ANTHROPIC_API_KEY) {
+        return res.status(500).json({ error: "Clé API Anthropic non configurée" });
+      }
+      
+      const anthropic = new Anthropic();
+      
+      const response = await anthropic.messages.create({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1024,
+        messages: [
+          {
+            role: "user",
+            content: `Tu es un assistant qui améliore des emails professionnels pour une équipe de support e-commerce.
+
+Voici le message à améliorer :
+"""
+${message}
+"""
+
+Règles strictes :
+1. Garde le sens et l'intention du message original
+2. Corrige toutes les fautes d'orthographe et de grammaire
+3. Améliore la formulation pour un ton professionnel et courtois
+4. Ajoute une formule de politesse si manquante (pas de signature)
+5. Garde le message concis - ne pas trop rallonger
+6. Réponds UNIQUEMENT avec le message amélioré, sans commentaire ni explication
+
+Message amélioré :`
+          }
+        ]
+      });
+      
+      const improvedText = response.content[0].type === 'text' 
+        ? response.content[0].text.trim()
+        : message;
+      
+      res.json({ improved: improvedText });
+    } catch (error: any) {
+      console.error("AI boost error:", error);
+      res.status(500).json({ error: error.message || "Erreur lors de l'amélioration du message" });
     }
   });
 

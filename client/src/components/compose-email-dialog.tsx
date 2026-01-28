@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Send, X, Loader2 } from "lucide-react";
+import { Send, X, Loader2, Sparkles } from "lucide-react";
 
 interface ComposeEmailDialogProps {
   open: boolean;
@@ -51,6 +51,35 @@ export function ComposeEmailDialog({ open, onOpenChange }: ComposeEmailDialogPro
     onError: (error: Error) => {
       toast({
         title: "Erreur d'envoi",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const boostMessageMutation = useMutation({
+    mutationFn: async (message: string) => {
+      const res = await fetch("/api/ai/boost-message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Erreur lors de l'amélioration");
+      }
+      return json;
+    },
+    onSuccess: (data) => {
+      setBody(data.improved);
+      toast({
+        title: "Message amélioré",
+        description: "Votre message a été amélioré avec un ton professionnel.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Erreur IA",
         description: error.message,
         variant: "destructive",
       });
@@ -144,7 +173,25 @@ export function ComposeEmailDialog({ open, onOpenChange }: ComposeEmailDialogPro
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="body">Message</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="body">Message</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => boostMessageMutation.mutate(body)}
+                disabled={boostMessageMutation.isPending || !body.trim()}
+                data-testid="button-boost-ia"
+                className="text-primary border-primary/30 hover:bg-primary/10"
+              >
+                {boostMessageMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Sparkles className="h-4 w-4 mr-2" />
+                )}
+                Boost IA
+              </Button>
+            </div>
             <Textarea
               id="body"
               placeholder="Écrivez votre message ici..."

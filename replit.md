@@ -6,6 +6,7 @@ This is an email management and automation dashboard application built with Reac
 
 ## Recent Changes (January 2026)
 
+- **Boost IA**: Added AI-powered message improvement button using Anthropic Claude API (professional tone, grammar correction)
 - **Compose Email**: Added "Nouveau message" button functionality with compose dialog and Gmail send API
 - **OAuth Validation**: Added input validation for Google OAuth credentials (Client ID/Secret format checking)
 - **Settings Page**: Added /settings page with Integrations and Documents tabs
@@ -55,6 +56,7 @@ Key API endpoints:
 - `POST /api/demo/load` - Load sample demo data
 - `GET /api/dashboard/*` - Dashboard statistics and analytics
 - `GET /api/sidebar/stats` - Sidebar email counts
+- `POST /api/ai/boost-message` - AI-powered message improvement (Anthropic Claude)
 
 ### Data Storage
 - **Database**: PostgreSQL (configured via DATABASE_URL environment variable)
