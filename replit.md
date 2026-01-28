@@ -2,11 +2,20 @@
 
 ## Overview
 
-This is an email management and automation dashboard application built with React and Express. The application provides a Gmail-like interface for managing emails, with features including inbox management, email categorization with labels, favorites, drafts, spam filtering, and an analytics dashboard with KPIs and charts. The UI is in French, suggesting a French-speaking target audience.
+This is an email management and automation dashboard application built with React and Express for "Le Roi des Affaires" e-commerce support team. The application provides a Gmail-like interface for managing emails, with features including inbox management, email categorization with labels, favorites, drafts, spam filtering, and an analytics dashboard with KPIs and charts. The UI is in French for the French-speaking target audience.
+
+## Recent Changes (January 2026)
+
+- **Gmail Integration**: Connected Gmail API via Replit connector for email synchronization
+- **Demo Data Loading**: Added ability to load sample demo data for testing (6 emails, 5 labels)
+- **Database Storage**: Migrated from in-memory storage to PostgreSQL database with Drizzle ORM
+- **Sidebar Design**: White background in light mode with purple accent colors for selected items
+- **Sync Buttons**: Added sync buttons in header and inbox empty state
 
 ## User Preferences
 
-Preferred communication style: Simple, everyday language.
+Preferred communication style: Simple, everyday language (French).
+Primary color: #7B3FF2 (purple)
 
 ## System Architecture
 
@@ -33,38 +42,73 @@ The frontend follows a component-based architecture with:
 - **Development Server**: Vite middleware integration for HMR during development
 
 Key API endpoints:
-- `/api/emails` - Email CRUD operations
-- `/api/labels` - Label management
-- `/api/dashboard/*` - Dashboard statistics and analytics
+- `GET /api/emails` - Fetch all emails
+- `PATCH /api/emails/:id` - Update email properties
+- `GET /api/labels` - Label management
+- `POST /api/sync/gmail` - Sync emails from Gmail API
+- `POST /api/demo/load` - Load sample demo data
+- `GET /api/dashboard/*` - Dashboard statistics and analytics
+- `GET /api/sidebar/stats` - Sidebar email counts
 
 ### Data Storage
 - **Database**: PostgreSQL (configured via DATABASE_URL environment variable)
-- **Schema Location**: `shared/schema.ts` - contains Drizzle table definitions and TypeScript interfaces
-- **Migrations**: Generated in `./migrations` directory using drizzle-kit
-
-Currently the storage layer (`server/storage.ts`) uses in-memory sample data, with interfaces defined for database integration.
+- **Schema Location**: `shared/schema.ts` - contains Drizzle table definitions
+- **Gmail Integration**: `server/gmail.ts` - Gmail API client and sync functions
+- **Storage Layer**: `server/storage.ts` - DatabaseStorage class with all CRUD operations
 
 ### Build System
 - **Client Build**: Vite produces static assets to `dist/public`
 - **Server Build**: esbuild bundles server code to `dist/index.cjs`
 - **Database Migrations**: `npm run db:push` uses drizzle-kit to push schema changes
 
+## Gmail Integration
+
+The application connects to Gmail using the Replit connector (googleapis package).
+
+**Current Limitations**: 
+- The Gmail integration has limited scopes for add-ons only
+- `gmail.readonly` scope is required but not currently available
+- Use "Charger la démo" button to load sample data for testing
+
+**Available Gmail Permissions**:
+- gmail.send - Send emails
+- gmail.labels - Manage labels
+- gmail.addons.current.message.readonly - Read current message (add-on context only)
+
 ## External Dependencies
 
 ### Database
 - **PostgreSQL**: Primary database, connection via `DATABASE_URL` environment variable
-- **connect-pg-simple**: Session storage for PostgreSQL
 
 ### UI Libraries
 - **Radix UI**: Accessible component primitives (dialog, dropdown, tabs, etc.)
 - **shadcn/ui**: Pre-built component designs using Radix primitives
 - **Recharts**: Charting library for dashboard visualizations
 - **Lucide React**: Icon library
+- **date-fns**: Date formatting with French locale
 
 ### Development Tools
 - **Vite**: Development server and build tool
-- **Replit Plugins**: Runtime error overlay, cartographer, and dev banner for Replit environment
+- **Replit Plugins**: Runtime error overlay and dev banner
 
-### Potential Integrations (from attached assets)
-- **Gmail API**: n8n workflow configuration suggests Gmail integration for email ingestion
-- **Supabase**: Database schema references suggest potential Supabase Auth integration
+## Running the Application
+
+The workflow "Start application" runs `npm run dev` which starts both the Express backend and Vite frontend on port 5000.
+
+To load demo data:
+1. Navigate to /inbox
+2. Click "Charger la démo" button
+3. Sample emails and labels will be created
+
+## Database Schema
+
+### emails table
+- id, gmailMessageId, gmailThreadId, subject, senderEmail, senderName
+- snippet, body, receivedAt, status, labelId
+- isFavorite, isSpam, isTrash, gmailDraftId
+
+### labels table
+- id, name, color, icon
+
+### users table
+- id, username, password
