@@ -80,11 +80,37 @@ function EmptyState() {
       queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
     },
     onError: (error: any) => {
       toast({
         title: "Erreur de synchronisation",
         description: error.message || "Impossible de synchroniser Gmail",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const demoMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/demo/load");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Données chargées",
+        description: `${data.emails} emails et ${data.labels} étiquettes créés`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de charger les données",
         variant: "destructive",
       });
     },
@@ -99,21 +125,34 @@ function EmptyState() {
         <div>
           <h3 className="text-lg font-semibold text-foreground mb-1">Aucun email</h3>
           <p className="text-muted-foreground text-sm">
-            Synchronisez vos emails Gmail pour commencer
+            Synchronisez vos emails Gmail ou chargez des données de démonstration
           </p>
         </div>
-        <Button 
-          onClick={() => syncMutation.mutate()}
-          disabled={syncMutation.isPending}
-          data-testid="button-sync-empty"
-        >
-          {syncMutation.isPending ? (
-            <Loader2 size={18} className="animate-spin mr-2" />
-          ) : (
-            <RefreshCw size={18} className="mr-2" />
-          )}
-          Synchroniser Gmail
-        </Button>
+        <div className="flex items-center justify-center gap-3 flex-wrap">
+          <Button 
+            onClick={() => syncMutation.mutate()}
+            disabled={syncMutation.isPending || demoMutation.isPending}
+            data-testid="button-sync-empty"
+          >
+            {syncMutation.isPending ? (
+              <Loader2 size={18} className="animate-spin mr-2" />
+            ) : (
+              <RefreshCw size={18} className="mr-2" />
+            )}
+            Synchroniser Gmail
+          </Button>
+          <Button 
+            variant="outline"
+            onClick={() => demoMutation.mutate()}
+            disabled={syncMutation.isPending || demoMutation.isPending}
+            data-testid="button-load-demo"
+          >
+            {demoMutation.isPending ? (
+              <Loader2 size={18} className="animate-spin mr-2" />
+            ) : null}
+            Charger la démo
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

@@ -30,6 +30,7 @@ export function Header() {
         description: `${data.count} emails synchronisés depuis Gmail`,
       });
       queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
