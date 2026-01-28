@@ -6,6 +6,8 @@ This is an email management and automation dashboard application built with Reac
 
 ## Recent Changes (January 2026)
 
+- **Compose Email**: Added "Nouveau message" button functionality with compose dialog and Gmail send API
+- **OAuth Validation**: Added input validation for Google OAuth credentials (Client ID/Secret format checking)
 - **Settings Page**: Added /settings page with Integrations and Documents tabs
 - **Document Management**: Full CRUD for company documents (FAQ, policies, templates, guides)
 - **Integration Status**: View Gmail and Supabase connection status with test buttons
