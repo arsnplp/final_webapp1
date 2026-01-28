@@ -112,12 +112,15 @@ export async function registerRoutes(
 
   app.post("/api/auth/google/config", async (req, res) => {
     try {
-      const { clientId, clientSecret } = req.body;
+      let { clientId, clientSecret } = req.body;
       
+      // Clean up the values - remove any extra quotes or whitespace
       if (clientId) {
+        clientId = String(clientId).trim().replace(/^["']+|["']+$/g, '');
         await storage.setSetting('google_client_id', clientId, 'Google OAuth Client ID');
       }
       if (clientSecret) {
+        clientSecret = String(clientSecret).trim().replace(/^["']+|["']+$/g, '');
         await storage.setSetting('google_client_secret', clientSecret, 'Google OAuth Client Secret');
       }
       

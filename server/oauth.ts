@@ -8,12 +8,28 @@ const SCOPES = [
   'https://www.googleapis.com/auth/userinfo.email',
 ];
 
+function cleanJsonbValue(value: any): string | undefined {
+  if (!value) return undefined;
+  
+  let str = typeof value === 'string' ? value : String(value);
+  
+  // Remove surrounding quotes if present (from JSONB encoding)
+  while (str.startsWith('"') && str.endsWith('"') && str.length > 1) {
+    str = str.slice(1, -1);
+  }
+  
+  // Unescape any escaped characters
+  str = str.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  
+  return str.trim() || undefined;
+}
+
 export async function getOAuthConfig() {
   const clientIdSetting = await storage.getSetting('google_client_id');
   const clientSecretSetting = await storage.getSetting('google_client_secret');
   
-  const clientId = clientIdSetting?.value as string || process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = clientSecretSetting?.value as string || process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = cleanJsonbValue(clientIdSetting?.value) || process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = cleanJsonbValue(clientSecretSetting?.value) || process.env.GOOGLE_CLIENT_SECRET;
   
   return { clientId, clientSecret };
 }
