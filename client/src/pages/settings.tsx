@@ -24,7 +24,9 @@ import {
   Pencil, 
   Trash2,
   Loader2,
-  ExternalLink
+  ExternalLink,
+  Unplug,
+  Link2
 } from "lucide-react";
 import type { CompanyDocument } from "@shared/schema";
 import { format } from "date-fns";
@@ -105,7 +107,7 @@ function IntegrationsSection() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
               {isLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -121,24 +123,80 @@ function IntegrationsSection() {
                 </>
               )}
             </div>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => testGmailMutation.mutate()}
-              disabled={testGmailMutation.isPending}
-              data-testid="button-test-gmail"
-            >
-              {testGmailMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => testGmailMutation.mutate()}
+                disabled={testGmailMutation.isPending}
+                data-testid="button-test-gmail"
+              >
+                {testGmailMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                )}
+                Tester
+              </Button>
+              {status?.gmail?.connected ? (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      className="text-destructive border-destructive/50 hover:bg-destructive/10"
+                      data-testid="button-disconnect-gmail"
+                    >
+                      <Unplug className="h-4 w-4 mr-2" />
+                      Déconnecter
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Déconnecter Gmail ?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Pour déconnecter Gmail, vous devez accéder aux paramètres d'intégration de Replit.
+                        Cliquez sur "Continuer" pour ouvrir la page des intégrations.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Annuler</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={() => {
+                          window.open("/__repl#integrations", "_blank");
+                          toast({ 
+                            title: "Page d'intégrations ouverte", 
+                            description: "Cliquez sur Gmail puis sur 'Disconnect' pour déconnecter." 
+                          });
+                        }}
+                      >
+                        Continuer
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               ) : (
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <Button 
+                  variant="default" 
+                  size="sm"
+                  onClick={() => {
+                    window.open("/__repl#integrations", "_blank");
+                    toast({ 
+                      title: "Page d'intégrations ouverte", 
+                      description: "Connectez Gmail avec les permissions 'Lire les emails'." 
+                    });
+                  }}
+                  data-testid="button-connect-gmail"
+                >
+                  <Link2 className="h-4 w-4 mr-2" />
+                  Connecter
+                </Button>
               )}
-              Tester la connexion
-            </Button>
+            </div>
           </div>
           <p className="text-sm text-muted-foreground mt-4">
-            L'intégration Gmail permet de synchroniser automatiquement vos emails. 
-            Configurez-la dans les paramètres de votre compte Replit.
+            L'intégration Gmail permet de lire vos emails en temps réel. 
+            Assurez-vous d'accorder la permission <strong>"Lire les emails"</strong> lors de la connexion.
           </p>
         </CardContent>
       </Card>
@@ -154,7 +212,7 @@ function IntegrationsSection() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
               {isLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -170,19 +228,75 @@ function IntegrationsSection() {
                 </>
               )}
             </div>
-            <Button 
-              variant="outline" 
-              size="sm"
-              onClick={() => window.open("https://supabase.com/dashboard", "_blank")}
-              data-testid="button-open-supabase"
-            >
-              <ExternalLink className="h-4 w-4 mr-2" />
-              Ouvrir Supabase
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => window.open("https://supabase.com/dashboard", "_blank")}
+                data-testid="button-open-supabase"
+              >
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Ouvrir Supabase
+              </Button>
+              {status?.supabase?.connected ? (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      className="text-destructive border-destructive/50 hover:bg-destructive/10"
+                      data-testid="button-disconnect-supabase"
+                    >
+                      <Unplug className="h-4 w-4 mr-2" />
+                      Déconnecter
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Déconnecter Supabase ?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Pour déconnecter Supabase, vous devez supprimer la variable SUPABASE_DATABASE_URL 
+                        dans les secrets de votre projet Replit.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Annuler</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={() => {
+                          window.open("/__repl#secrets", "_blank");
+                          toast({ 
+                            title: "Page des secrets ouverte", 
+                            description: "Supprimez SUPABASE_DATABASE_URL pour déconnecter." 
+                          });
+                        }}
+                      >
+                        Ouvrir les secrets
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              ) : (
+                <Button 
+                  variant="default" 
+                  size="sm"
+                  onClick={() => {
+                    window.open("/__repl#secrets", "_blank");
+                    toast({ 
+                      title: "Page des secrets ouverte", 
+                      description: "Ajoutez SUPABASE_DATABASE_URL pour connecter Supabase." 
+                    });
+                  }}
+                  data-testid="button-connect-supabase"
+                >
+                  <Link2 className="h-4 w-4 mr-2" />
+                  Configurer
+                </Button>
+              )}
+            </div>
           </div>
           <p className="text-sm text-muted-foreground mt-4">
-            Supabase fournit une base de données PostgreSQL. 
-            Ajoutez la variable SUPABASE_DATABASE_URL dans vos secrets pour utiliser cette base.
+            Supabase fournit une base de données PostgreSQL externe. 
+            Ajoutez la variable <strong>SUPABASE_DATABASE_URL</strong> dans vos secrets pour l'utiliser.
           </p>
         </CardContent>
       </Card>
