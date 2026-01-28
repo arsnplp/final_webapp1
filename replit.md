@@ -6,11 +6,12 @@ This is an email management and automation dashboard application built with Reac
 
 ## Recent Changes (January 2026)
 
+- **Schema Update**: Database schema now matches exact Supabase structure
+- **New Email Fields**: bodyPreview, isRead, isStarred, gmailLabels (jsonb), aiConfidence, aiCanRespond, aiReason
+- **Status-based Filtering**: Emails filtered by status field (inbox/needs_review/draft/sent/archived)
+- **New Routes**: /starred, /needs-review, /archived pages added
 - **Gmail Integration**: Connected Gmail API via Replit connector for email synchronization
 - **Demo Data Loading**: Added ability to load sample demo data for testing (6 emails, 5 labels)
-- **Database Storage**: Migrated from in-memory storage to PostgreSQL database with Drizzle ORM
-- **Sidebar Design**: White background in light mode with purple accent colors for selected items
-- **Sync Buttons**: Added sync buttons in header and inbox empty state
 
 ## User Preferences
 
@@ -100,15 +101,30 @@ To load demo data:
 2. Click "Charger la démo" button
 3. Sample emails and labels will be created
 
-## Database Schema
+## Database Schema (Supabase-compatible)
 
 ### emails table
 - id, gmailMessageId, gmailThreadId, subject, senderEmail, senderName
-- snippet, body, receivedAt, status, labelId
-- isFavorite, isSpam, isTrash, gmailDraftId
+- bodyPreview, body, receivedAt, labelId
+- status (enum: inbox, needs_review, draft, sent, archived)
+- isRead, isStarred
+- gmailLabels (jsonb array)
+- aiConfidence, aiCanRespond, aiReason
 
 ### labels table
-- id, name, color, icon
+- id, name, description, color, icon
+- isActive, emailCount, lastUsedAt
+
+### app_settings table
+- id, key, value, createdAt, updatedAt
+
+### company_documents table
+- id, title, content, fileUrl, documentType
+- isActive, createdAt, updatedAt
+
+### notifications table
+- id, type, title, message, relatedEmailId
+- isRead, createdAt
 
 ### users table
 - id, username, password
