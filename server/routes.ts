@@ -279,5 +279,86 @@ export async function registerRoutes(
     }
   });
 
+  // Document routes
+  app.get("/api/documents", async (req, res) => {
+    try {
+      const documents = await storage.getDocuments();
+      res.json(documents);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  app.get("/api/documents/:id", async (req, res) => {
+    try {
+      const document = await storage.getDocumentById(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(document);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document" });
+    }
+  });
+
+  app.post("/api/documents", async (req, res) => {
+    try {
+      const { title, content, type, category } = req.body;
+      if (!title || !content || !type) {
+        return res.status(400).json({ error: "Title, content, and type are required" });
+      }
+      const document = await storage.createDocument({ title, content, type, category });
+      res.status(201).json(document);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  app.patch("/api/documents/:id", async (req, res) => {
+    try {
+      const document = await storage.updateDocument(req.params.id, req.body);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json(document);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
+  app.delete("/api/documents/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteDocument(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  // Integration status routes
+  app.get("/api/integrations/status", async (req, res) => {
+    try {
+      let gmailConnected = false;
+      let supabaseConnected = false;
+      
+      try {
+        await fetchGmailLabels();
+        gmailConnected = true;
+      } catch (e) {}
+      
+      supabaseConnected = !!process.env.SUPABASE_DATABASE_URL;
+      
+      res.json({
+        gmail: { connected: gmailConnected },
+        supabase: { connected: supabaseConnected }
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to check integration status" });
+    }
+  });
+
   return httpServer;
 }

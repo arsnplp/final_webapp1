@@ -9,6 +9,7 @@ import { Header } from "@/components/header";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import InboxPage from "@/pages/inbox";
+import SettingsPage from "@/pages/settings";
 
 function Router() {
   return (
@@ -21,6 +22,7 @@ function Router() {
       <Route path="/sent" component={InboxPage} />
       <Route path="/archived" component={InboxPage} />
       <Route path="/label/:id" component={InboxPage} />
+      <Route path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
     </Switch>
   );

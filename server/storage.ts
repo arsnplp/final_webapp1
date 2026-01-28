@@ -23,6 +23,17 @@ export interface IStorage {
   createLabel(label: InsertLabel): Promise<Label>;
   updateLabel(id: string, data: Partial<Label>): Promise<Label | undefined>;
   
+  // Documents
+  getDocuments(): Promise<CompanyDocument[]>;
+  getDocumentById(id: string): Promise<CompanyDocument | undefined>;
+  createDocument(doc: InsertCompanyDocument): Promise<CompanyDocument>;
+  updateDocument(id: string, data: Partial<CompanyDocument>): Promise<CompanyDocument | undefined>;
+  deleteDocument(id: string): Promise<boolean>;
+  
+  // App Settings
+  getSetting(key: string): Promise<AppSetting | undefined>;
+  setSetting(key: string, value: any, description?: string): Promise<AppSetting>;
+  
   // Dashboard
   getDashboardStats(): Promise<DashboardStats>;
   getWeeklyVolume(): Promise<WeeklyVolume[]>;
@@ -99,6 +110,53 @@ export class DatabaseStorage implements IStorage {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(labels.id, id))
       .returning();
+    return result[0];
+  }
+
+  // Document methods
+  async getDocuments(): Promise<CompanyDocument[]> {
+    return await db.select().from(companyDocuments).orderBy(desc(companyDocuments.createdAt));
+  }
+
+  async getDocumentById(id: string): Promise<CompanyDocument | undefined> {
+    const result = await db.select().from(companyDocuments).where(eq(companyDocuments.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createDocument(doc: InsertCompanyDocument): Promise<CompanyDocument> {
+    const result = await db.insert(companyDocuments).values(doc).returning();
+    return result[0];
+  }
+
+  async updateDocument(id: string, data: Partial<CompanyDocument>): Promise<CompanyDocument | undefined> {
+    const result = await db.update(companyDocuments)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(companyDocuments.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteDocument(id: string): Promise<boolean> {
+    const result = await db.delete(companyDocuments).where(eq(companyDocuments.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // App Settings methods
+  async getSetting(key: string): Promise<AppSetting | undefined> {
+    const result = await db.select().from(appSettings).where(eq(appSettings.key, key)).limit(1);
+    return result[0];
+  }
+
+  async setSetting(key: string, value: any, description?: string): Promise<AppSetting> {
+    const existing = await this.getSetting(key);
+    if (existing) {
+      const result = await db.update(appSettings)
+        .set({ value, description, updatedAt: new Date() })
+        .where(eq(appSettings.key, key))
+        .returning();
+      return result[0];
+    }
+    const result = await db.insert(appSettings).values({ key, value, description }).returning();
     return result[0];
   }
 
