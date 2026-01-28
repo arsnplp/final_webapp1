@@ -26,7 +26,8 @@ import {
   Loader2,
   ExternalLink,
   Unplug,
-  Link2
+  Link2,
+  AlertTriangle
 } from "lucide-react";
 import type { CompanyDocument } from "@shared/schema";
 import { format } from "date-fns";
@@ -78,6 +79,9 @@ function IntegrationsSection() {
   const { data: oauthStatus, isLoading: oauthLoading, refetch: refetchOAuth } = useQuery<{
     connected: boolean;
     email?: string;
+    scopes?: string;
+    missingScopes?: string[];
+    needsReauth?: boolean;
   }>({
     queryKey: ["/api/auth/google/status"],
   });
@@ -280,16 +284,22 @@ function IntegrationsSection() {
             Connectez votre compte Gmail pour synchroniser vos emails
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
               {oauthLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               ) : oauthStatus?.connected ? (
                 <>
-                  <CheckCircle className="h-5 w-5 text-green-500" />
+                  {oauthStatus.needsReauth ? (
+                    <AlertTriangle className="h-5 w-5 text-amber-500" />
+                  ) : (
+                    <CheckCircle className="h-5 w-5 text-green-500" />
+                  )}
                   <div>
-                    <span className="text-green-600 font-medium">Connecté</span>
+                    <span className={oauthStatus.needsReauth ? "text-amber-600 font-medium" : "text-green-600 font-medium"}>
+                      {oauthStatus.needsReauth ? "Permissions incomplètes" : "Connecté"}
+                    </span>
                     {oauthStatus.email && (
                       <span className="text-sm text-muted-foreground ml-2">({oauthStatus.email})</span>
                     )}
@@ -304,33 +314,51 @@ function IntegrationsSection() {
             </div>
             <div className="flex items-center gap-2">
               {oauthStatus?.connected ? (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
+                <>
+                  {oauthStatus.needsReauth && (
                     <Button 
-                      variant="outline" 
+                      variant="default" 
                       size="sm"
-                      className="text-destructive border-destructive/50 hover:bg-destructive/10"
-                      data-testid="button-disconnect-gmail"
+                      onClick={() => connectGmailMutation.mutate()}
+                      disabled={connectGmailMutation.isPending}
+                      data-testid="button-reauth-gmail"
                     >
-                      <Unplug className="h-4 w-4 mr-2" />
-                      Déconnecter
+                      {connectGmailMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                      )}
+                      Réautoriser
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Déconnecter Gmail ?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Vous devrez vous reconnecter pour accéder à vos emails.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Annuler</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => disconnectMutation.mutate()}>
+                  )}
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        className="text-destructive border-destructive/50 hover:bg-destructive/10"
+                        data-testid="button-disconnect-gmail"
+                      >
+                        <Unplug className="h-4 w-4 mr-2" />
                         Déconnecter
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Déconnecter Gmail ?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Vous devrez vous reconnecter pour accéder à vos emails.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Annuler</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => disconnectMutation.mutate()}>
+                          Déconnecter
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </>
               ) : (
                 <Button 
                   variant="default" 
@@ -353,6 +381,30 @@ function IntegrationsSection() {
             <p className="text-sm text-amber-600 mt-4">
               Configurez d'abord les identifiants Google OAuth ci-dessus avant de pouvoir connecter Gmail.
             </p>
+          )}
+          
+          {oauthStatus?.needsReauth && oauthStatus.missingScopes && oauthStatus.missingScopes.length > 0 && (
+            <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
+              <h4 className="font-medium text-amber-800 dark:text-amber-200 flex items-center gap-2 mb-2">
+                <AlertTriangle className="h-4 w-4" />
+                Permissions manquantes
+              </h4>
+              <p className="text-sm text-amber-700 dark:text-amber-300 mb-3">
+                Certaines permissions nécessaires n'ont pas été accordées. Cliquez sur "Réautoriser" pour accorder toutes les permissions.
+              </p>
+              <ul className="text-sm text-amber-600 dark:text-amber-400 space-y-1">
+                {oauthStatus.missingScopes.map((scope) => (
+                  <li key={scope} className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    {scope.includes('gmail.send') && "Envoyer des emails"}
+                    {scope.includes('gmail.readonly') && "Lire les emails"}
+                    {scope.includes('gmail.labels') && "Gérer les libellés"}
+                    {scope.includes('userinfo.email') && "Accéder à votre adresse email"}
+                    {!scope.includes('gmail') && !scope.includes('userinfo') && scope}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </CardContent>
       </Card>

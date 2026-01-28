@@ -150,7 +150,24 @@ export async function getGmailClientFromDB() {
   return google.gmail({ version: 'v1', auth: oauth2Client });
 }
 
-export async function isGoogleConnected(): Promise<{ connected: boolean; email?: string }> {
+export const REQUIRED_SCOPES = SCOPES;
+
+export function checkMissingScopes(grantedScopes: string | null | undefined): string[] {
+  if (!grantedScopes) {
+    return SCOPES;
+  }
+  
+  const granted = grantedScopes.split(' ');
+  return SCOPES.filter(scope => !granted.includes(scope));
+}
+
+export async function isGoogleConnected(): Promise<{ 
+  connected: boolean; 
+  email?: string;
+  scopes?: string;
+  missingScopes?: string[];
+  needsReauth?: boolean;
+}> {
   const token = await storage.getOAuthToken('google');
   
   if (!token) {
@@ -163,7 +180,16 @@ export async function isGoogleConnected(): Promise<{ connected: boolean; email?:
     return { connected: false };
   }
   
-  return { connected: true, email: token.email };
+  const missingScopes = checkMissingScopes(token.scope);
+  const needsReauth = missingScopes.length > 0;
+  
+  return { 
+    connected: true, 
+    email: token.email,
+    scopes: token.scope || undefined,
+    missingScopes,
+    needsReauth,
+  };
 }
 
 export async function disconnectGoogle(): Promise<boolean> {
