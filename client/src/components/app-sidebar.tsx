@@ -14,7 +14,6 @@ import {
   SidebarMenuBadge,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   LayoutDashboard,
@@ -26,7 +25,6 @@ import {
   Trash2,
   Plus,
   Settings,
-  ChevronDown,
   ShoppingCart,
   RefreshCcw,
   Hash,
@@ -64,22 +62,22 @@ export function AppSidebar() {
   });
 
   return (
-    <Sidebar className="border-r-0" data-testid="app-sidebar">
-      <SidebarHeader className="p-4 border-b border-sidebar-border/30">
+    <Sidebar className="border-r border-sidebar-border" data-testid="app-sidebar">
+      <SidebarHeader className="p-4 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-white font-bold text-lg">
+          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-lg">
             R
           </div>
           <div className="flex-1 min-w-0">
-            <h2 className="text-sm font-semibold text-white truncate">Le Roi des Affaires</h2>
-            <p className="text-xs text-white/70">Support E-commerce</p>
+            <h2 className="text-sm font-semibold text-sidebar-foreground truncate">Le Roi des Affaires</h2>
+            <p className="text-xs text-muted-foreground">Support E-commerce</p>
           </div>
         </div>
       </SidebarHeader>
 
       <div className="p-3">
         <Button 
-          className="w-full justify-start gap-2 bg-white/90 text-primary"
+          className="w-full justify-start gap-2"
           data-testid="button-new-message"
         >
           <Plus size={18} />
@@ -100,7 +98,7 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       asChild
                       isActive={isActive}
-                      className={`text-white/90 ${isActive ? 'bg-white/20' : ''}`}
+                      className={isActive ? 'bg-primary text-primary-foreground' : 'text-sidebar-foreground'}
                       data-testid={`nav-item-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
                     >
                       <Link href={item.url}>
@@ -109,7 +107,7 @@ export function AppSidebar() {
                       </Link>
                     </SidebarMenuButton>
                     {count !== null && count > 0 && (
-                      <SidebarMenuBadge className="bg-white/20 text-white text-xs">
+                      <SidebarMenuBadge className={isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}>
                         {count}
                       </SidebarMenuBadge>
                     )}
@@ -121,12 +119,12 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel className="text-white/60 text-xs uppercase tracking-wider flex items-center justify-between px-3">
+          <SidebarGroupLabel className="text-muted-foreground text-xs uppercase tracking-wider flex items-center justify-between gap-2 px-3">
             <span>Étiquettes</span>
             <Button 
               variant="ghost" 
               size="icon" 
-              className="text-white/60"
+              className="text-muted-foreground"
               data-testid="button-add-label"
             >
               <Plus size={14} />
@@ -137,10 +135,10 @@ export function AppSidebar() {
               {labelsLoading ? (
                 <>
                   <SidebarMenuItem>
-                    <Skeleton className="h-8 w-full bg-white/10" />
+                    <Skeleton className="h-8 w-full" />
                   </SidebarMenuItem>
                   <SidebarMenuItem>
-                    <Skeleton className="h-8 w-full bg-white/10" />
+                    <Skeleton className="h-8 w-full" />
                   </SidebarMenuItem>
                 </>
               ) : (
@@ -150,7 +148,7 @@ export function AppSidebar() {
                     <SidebarMenuItem key={label.id}>
                       <SidebarMenuButton
                         asChild
-                        className="text-white/90"
+                        className="text-sidebar-foreground"
                         data-testid={`label-item-${label.name.toLowerCase().replace(/\s+/g, '-')}`}
                       >
                         <Link href={`/label/${label.id}`}>
@@ -171,11 +169,11 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border/30 p-3">
+      <SidebarFooter className="border-t border-sidebar-border p-3">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton 
-              className="text-white/80"
+              className="text-sidebar-foreground"
               data-testid="nav-item-reduce"
             >
               <ChevronUp size={18} />
@@ -185,7 +183,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton 
               asChild
-              className="text-white/80"
+              className="text-sidebar-foreground"
               data-testid="nav-item-settings"
             >
               <Link href="/settings">
