@@ -1,13 +1,132 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels } from "./gmail";
+import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, checkGmailConnection } from "./gmail";
+import { getAuthUrl, exchangeCodeForTokens, isGoogleConnected, disconnectGoogle, getOAuthConfig, getRedirectUri } from "./oauth";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
+  // OAuth routes
+  app.get("/api/auth/google", async (req, res) => {
+    try {
+      const authUrl = await getAuthUrl(req);
+      res.json({ authUrl });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to generate auth URL" });
+    }
+  });
+
+  app.get("/api/auth/google/callback", async (req, res) => {
+    try {
+      const code = req.query.code as string;
+      if (!code) {
+        return res.status(400).send("Missing authorization code");
+      }
+      
+      const userInfo = await exchangeCodeForTokens(req, code);
+      
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Connexion réussie</title>
+            <style>
+              body { font-family: system-ui, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
+              .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; max-width: 400px; }
+              h1 { color: #7B3FF2; margin-bottom: 0.5rem; }
+              p { color: #666; }
+              .email { font-weight: bold; color: #333; }
+              .btn { display: inline-block; margin-top: 1rem; padding: 0.75rem 1.5rem; background: #7B3FF2; color: white; text-decoration: none; border-radius: 8px; }
+              .btn:hover { background: #6a35d4; }
+            </style>
+          </head>
+          <body>
+            <div class="card">
+              <h1>Connexion réussie!</h1>
+              <p>Compte connecté: <span class="email">${userInfo.email}</span></p>
+              <p>Vous pouvez fermer cette fenêtre et retourner à l'application.</p>
+              <a href="/settings" class="btn">Retour aux paramètres</a>
+            </div>
+            <script>
+              if (window.opener) {
+                window.opener.postMessage({ type: 'oauth_success', email: '${userInfo.email}' }, '*');
+                setTimeout(() => window.close(), 2000);
+              }
+            </script>
+          </body>
+        </html>
+      `);
+    } catch (error: any) {
+      console.error("OAuth callback error:", error);
+      res.status(500).send(`
+        <!DOCTYPE html>
+        <html>
+          <head><title>Erreur de connexion</title></head>
+          <body style="font-family: system-ui; display: flex; justify-content: center; align-items: center; min-height: 100vh;">
+            <div style="text-align: center;">
+              <h1 style="color: #dc2626;">Erreur de connexion</h1>
+              <p>${error.message || "Une erreur s'est produite"}</p>
+              <a href="/settings" style="color: #7B3FF2;">Retour aux paramètres</a>
+            </div>
+          </body>
+        </html>
+      `);
+    }
+  });
+
+  app.get("/api/auth/google/status", async (req, res) => {
+    try {
+      const status = await isGoogleConnected();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ connected: false, error: error.message });
+    }
+  });
+
+  app.post("/api/auth/google/disconnect", async (req, res) => {
+    try {
+      await disconnectGoogle();
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/auth/google/config", async (req, res) => {
+    try {
+      const { clientId, clientSecret } = await getOAuthConfig();
+      const callbackUrl = getRedirectUri(req);
+      res.json({ 
+        configured: !!(clientId && clientSecret),
+        callbackUrl,
+        hasClientId: !!clientId,
+        hasClientSecret: !!clientSecret,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/auth/google/config", async (req, res) => {
+    try {
+      const { clientId, clientSecret } = req.body;
+      
+      if (clientId) {
+        await storage.setSetting('google_client_id', clientId, 'Google OAuth Client ID');
+      }
+      if (clientSecret) {
+        await storage.setSetting('google_client_secret', clientSecret, 'Google OAuth Client Secret');
+      }
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Sync emails from Gmail to database (for needs_review workflow)
   app.post("/api/sync/gmail", async (req, res) => {
     try {

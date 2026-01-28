@@ -1,9 +1,9 @@
 import { db } from "./db";
-import { emails, labels, appSettings, companyDocuments, notifications } from "@shared/schema";
+import { emails, labels, appSettings, companyDocuments, notifications, oauthTokens } from "@shared/schema";
 import type { 
   Email, InsertEmail, Label, InsertLabel,
   AppSetting, InsertAppSetting, CompanyDocument, InsertCompanyDocument,
-  Notification, InsertNotification,
+  Notification, InsertNotification, OAuthToken, InsertOAuthToken,
   DashboardStats, WeeklyVolume, CategoryDistribution, AISummary, SidebarStats 
 } from "@shared/schema";
 import { eq, desc, and, sql, count } from "drizzle-orm";
@@ -33,6 +33,12 @@ export interface IStorage {
   // App Settings
   getSetting(key: string): Promise<AppSetting | undefined>;
   setSetting(key: string, value: any, description?: string): Promise<AppSetting>;
+  
+  // OAuth Tokens
+  getOAuthToken(provider: string): Promise<OAuthToken | undefined>;
+  saveOAuthToken(token: InsertOAuthToken): Promise<OAuthToken>;
+  updateOAuthToken(provider: string, data: Partial<OAuthToken>): Promise<OAuthToken | undefined>;
+  deleteOAuthToken(provider: string): Promise<boolean>;
   
   // Dashboard
   getDashboardStats(): Promise<DashboardStats>;
@@ -240,6 +246,33 @@ export class DatabaseStorage implements IStorage {
       archived: allEmails.filter(e => e.status === "archived").length,
       needsReview: allEmails.filter(e => e.status === "needs_review").length,
     };
+  }
+
+  // OAuth Token methods
+  async getOAuthToken(provider: string): Promise<OAuthToken | undefined> {
+    const result = await db.select().from(oauthTokens).where(eq(oauthTokens.provider, provider)).limit(1);
+    return result[0];
+  }
+
+  async saveOAuthToken(token: InsertOAuthToken): Promise<OAuthToken> {
+    // Delete existing token for this provider first
+    await db.delete(oauthTokens).where(eq(oauthTokens.provider, token.provider || "google"));
+    
+    const result = await db.insert(oauthTokens).values(token).returning();
+    return result[0];
+  }
+
+  async updateOAuthToken(provider: string, data: Partial<OAuthToken>): Promise<OAuthToken | undefined> {
+    const result = await db.update(oauthTokens)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(oauthTokens.provider, provider))
+      .returning();
+    return result[0];
+  }
+
+  async deleteOAuthToken(provider: string): Promise<boolean> {
+    const result = await db.delete(oauthTokens).where(eq(oauthTokens.provider, provider)).returning();
+    return result.length > 0;
   }
 }
 

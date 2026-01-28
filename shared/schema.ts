@@ -73,12 +73,26 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
+export const oauthTokens = pgTable("oauth_tokens", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  provider: varchar("provider").notNull().default("google"),
+  email: varchar("email").notNull(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token"),
+  tokenType: varchar("token_type").default("Bearer"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
 // Insert schemas
 export const insertAppSettingSchema = createInsertSchema(appSettings);
 export const insertCompanyDocumentSchema = createInsertSchema(companyDocuments).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertLabelSchema = createInsertSchema(labels).omit({ id: true, createdAt: true, updatedAt: true, emailCount: true, lastUsedAt: true });
 export const insertEmailSchema = createInsertSchema(emails).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+export const insertOAuthTokenSchema = createInsertSchema(oauthTokens).omit({ id: true, createdAt: true, updatedAt: true });
 
 // Types
 export type AppSetting = typeof appSettings.$inferSelect;
@@ -95,6 +109,9 @@ export type InsertEmail = z.infer<typeof insertEmailSchema>;
 
 export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+
+export type OAuthToken = typeof oauthTokens.$inferSelect;
+export type InsertOAuthToken = z.infer<typeof insertOAuthTokenSchema>;
 
 // Dashboard types (for API responses)
 export interface DashboardStats {

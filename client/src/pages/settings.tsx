@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -71,50 +71,225 @@ export default function SettingsPage() {
 
 function IntegrationsSection() {
   const { toast } = useToast();
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [showConfig, setShowConfig] = useState(false);
   
-  const { data: status, isLoading, refetch } = useQuery<{
+  const { data: oauthStatus, isLoading: oauthLoading, refetch: refetchOAuth } = useQuery<{
+    connected: boolean;
+    email?: string;
+  }>({
+    queryKey: ["/api/auth/google/status"],
+  });
+
+  const { data: oauthConfig, refetch: refetchConfig } = useQuery<{
+    configured: boolean;
+    callbackUrl: string;
+    hasClientId: boolean;
+    hasClientSecret: boolean;
+  }>({
+    queryKey: ["/api/auth/google/config"],
+  });
+
+  const { data: status, isLoading } = useQuery<{
     gmail: { connected: boolean };
     supabase: { connected: boolean };
   }>({
     queryKey: ["/api/integrations/status"],
   });
 
-  const testGmailMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/gmail/status");
+  const saveConfigMutation = useMutation({
+    mutationFn: async (data: { clientId?: string; clientSecret?: string }) => {
+      const res = await fetch("/api/auth/google/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
       return res.json();
     },
-    onSuccess: (data) => {
-      if (data.connected) {
-        toast({ title: "Gmail connecté", description: "La connexion Gmail fonctionne correctement." });
-      } else {
-        toast({ title: "Gmail non connecté", description: data.error || "Impossible de se connecter à Gmail.", variant: "destructive" });
-      }
-      refetch();
+    onSuccess: () => {
+      toast({ title: "Configuration sauvegardée", description: "Les identifiants OAuth ont été enregistrés." });
+      refetchConfig();
+      setClientId("");
+      setClientSecret("");
+      setShowConfig(false);
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de sauvegarder la configuration.", variant: "destructive" });
     },
   });
+
+  const connectGmailMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/auth/google");
+      const data = await res.json();
+      if (data.authUrl) {
+        window.open(data.authUrl, "_blank", "width=500,height=600");
+      } else {
+        throw new Error(data.error || "Failed to get auth URL");
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "Erreur", description: error.message || "Impossible de démarrer la connexion.", variant: "destructive" });
+    },
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/auth/google/disconnect", { method: "POST" });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Déconnecté", description: "Le compte Gmail a été déconnecté." });
+      refetchOAuth();
+    },
+  });
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'oauth_success') {
+        refetchOAuth();
+        toast({ title: "Gmail connecté", description: `Compte ${event.data.email} connecté avec succès.` });
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [refetchOAuth, toast]);
 
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Mail className="h-5 w-5 text-red-500" />
-            Gmail
+            <Settings className="h-5 w-5 text-primary" />
+            Configuration Google OAuth
           </CardTitle>
           <CardDescription>
-            Synchronisez vos emails depuis Gmail pour les gérer dans l'application
+            Configurez vos identifiants Google Cloud pour permettre la connexion Gmail
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3">
+              {oauthConfig?.configured ? (
+                <>
+                  <CheckCircle className="h-5 w-5 text-green-500" />
+                  <span className="text-green-600 font-medium">Configuré</span>
+                </>
+              ) : (
+                <>
+                  <XCircle className="h-5 w-5 text-amber-500" />
+                  <span className="text-amber-600 font-medium">Non configuré</span>
+                </>
+              )}
+            </div>
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => setShowConfig(!showConfig)}
+              data-testid="button-toggle-config"
+            >
+              <Settings className="h-4 w-4 mr-2" />
+              {showConfig ? "Masquer" : "Configurer"}
+            </Button>
+          </div>
+
+          {showConfig && (
+            <div className="space-y-4 pt-4 border-t">
+              <div className="bg-muted/50 p-4 rounded-lg space-y-3">
+                <h4 className="font-medium text-sm">Guide de configuration Google Cloud</h4>
+                <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                  <li>Allez sur <a href="https://console.cloud.google.com" target="_blank" rel="noopener" className="text-primary hover:underline">console.cloud.google.com</a></li>
+                  <li>Créez un nouveau projet ou sélectionnez-en un existant</li>
+                  <li>Activez l'API Gmail dans "APIs & Services"</li>
+                  <li>Allez dans "Credentials" et créez un "OAuth 2.0 Client ID"</li>
+                  <li>Sélectionnez "Web application"</li>
+                  <li>Ajoutez l'URL de redirection ci-dessous</li>
+                  <li>Copiez le Client ID et Client Secret</li>
+                </ol>
+              </div>
+
+              <div className="space-y-2">
+                <Label>URL de redirection (à ajouter dans Google Cloud)</Label>
+                <div className="flex gap-2">
+                  <Input 
+                    value={oauthConfig?.callbackUrl || ""} 
+                    readOnly 
+                    className="font-mono text-sm"
+                  />
+                  <Button 
+                    variant="outline" 
+                    size="icon"
+                    onClick={() => {
+                      navigator.clipboard.writeText(oauthConfig?.callbackUrl || "");
+                      toast({ title: "Copié", description: "URL copiée dans le presse-papier" });
+                    }}
+                  >
+                    <FileText className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Client ID</Label>
+                <Input 
+                  value={clientId} 
+                  onChange={(e) => setClientId(e.target.value)}
+                  placeholder={oauthConfig?.hasClientId ? "••••••••••••• (déjà configuré)" : "Entrez votre Client ID"}
+                  data-testid="input-client-id"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Client Secret</Label>
+                <Input 
+                  type="password"
+                  value={clientSecret} 
+                  onChange={(e) => setClientSecret(e.target.value)}
+                  placeholder={oauthConfig?.hasClientSecret ? "••••••••••••• (déjà configuré)" : "Entrez votre Client Secret"}
+                  data-testid="input-client-secret"
+                />
+              </div>
+
+              <Button 
+                onClick={() => saveConfigMutation.mutate({ clientId, clientSecret })}
+                disabled={saveConfigMutation.isPending || (!clientId && !clientSecret)}
+                data-testid="button-save-config"
+              >
+                {saveConfigMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : null}
+                Sauvegarder
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Mail className="h-5 w-5 text-red-500" />
+            Connexion Gmail
+          </CardTitle>
+          <CardDescription>
+            Connectez votre compte Gmail pour synchroniser vos emails
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
-              {isLoading ? (
+              {oauthLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              ) : status?.gmail?.connected ? (
+              ) : oauthStatus?.connected ? (
                 <>
                   <CheckCircle className="h-5 w-5 text-green-500" />
-                  <span className="text-green-600 font-medium">Connecté</span>
+                  <div>
+                    <span className="text-green-600 font-medium">Connecté</span>
+                    {oauthStatus.email && (
+                      <span className="text-sm text-muted-foreground ml-2">({oauthStatus.email})</span>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
@@ -124,21 +299,7 @@ function IntegrationsSection() {
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={() => testGmailMutation.mutate()}
-                disabled={testGmailMutation.isPending}
-                data-testid="button-test-gmail"
-              >
-                {testGmailMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                )}
-                Tester
-              </Button>
-              {status?.gmail?.connected ? (
+              {oauthStatus?.connected ? (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button 
@@ -155,22 +316,13 @@ function IntegrationsSection() {
                     <AlertDialogHeader>
                       <AlertDialogTitle>Déconnecter Gmail ?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Pour déconnecter Gmail, vous devez accéder aux paramètres d'intégration de Replit.
-                        Cliquez sur "Continuer" pour ouvrir la page des intégrations.
+                        Vous devrez vous reconnecter pour accéder à vos emails.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Annuler</AlertDialogCancel>
-                      <AlertDialogAction 
-                        onClick={() => {
-                          window.open("/__repl#integrations", "_blank");
-                          toast({ 
-                            title: "Page d'intégrations ouverte", 
-                            description: "Cliquez sur Gmail puis sur 'Disconnect' pour déconnecter." 
-                          });
-                        }}
-                      >
-                        Continuer
+                      <AlertDialogAction onClick={() => disconnectMutation.mutate()}>
+                        Déconnecter
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -179,25 +331,25 @@ function IntegrationsSection() {
                 <Button 
                   variant="default" 
                   size="sm"
-                  onClick={() => {
-                    window.open("/__repl#integrations", "_blank");
-                    toast({ 
-                      title: "Page d'intégrations ouverte", 
-                      description: "Connectez Gmail avec les permissions 'Lire les emails'." 
-                    });
-                  }}
+                  onClick={() => connectGmailMutation.mutate()}
+                  disabled={!oauthConfig?.configured || connectGmailMutation.isPending}
                   data-testid="button-connect-gmail"
                 >
-                  <Link2 className="h-4 w-4 mr-2" />
-                  Connecter
+                  {connectGmailMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <Link2 className="h-4 w-4 mr-2" />
+                  )}
+                  Connecter mon Gmail
                 </Button>
               )}
             </div>
           </div>
-          <p className="text-sm text-muted-foreground mt-4">
-            L'intégration Gmail permet de lire vos emails en temps réel. 
-            Assurez-vous d'accorder la permission <strong>"Lire les emails"</strong> lors de la connexion.
-          </p>
+          {!oauthConfig?.configured && (
+            <p className="text-sm text-amber-600 mt-4">
+              Configurez d'abord les identifiants Google OAuth ci-dessus avant de pouvoir connecter Gmail.
+            </p>
+          )}
         </CardContent>
       </Card>
 

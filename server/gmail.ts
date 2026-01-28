@@ -1,11 +1,11 @@
-// Gmail API Integration - Connected via Replit connector
 import { google } from 'googleapis';
+import { getGmailClientFromDB, isGoogleConnected } from './oauth';
 
-let connectionSettings: any;
+let replitConnectionSettings: any;
 
-async function getAccessToken() {
-  if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
-    return connectionSettings.settings.access_token;
+async function getReplitAccessToken() {
+  if (replitConnectionSettings && replitConnectionSettings.settings.expires_at && new Date(replitConnectionSettings.settings.expires_at).getTime() > Date.now()) {
+    return replitConnectionSettings.settings.access_token;
   }
   
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
@@ -15,43 +15,56 @@ async function getAccessToken() {
     ? 'depl ' + process.env.WEB_REPL_RENEWAL 
     : null;
 
-  if (!xReplitToken) {
-    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+  if (!xReplitToken || !hostname) {
+    return null;
   }
 
-  connectionSettings = await fetch(
-    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=google-mail',
-    {
-      headers: {
-        'Accept': 'application/json',
-        'X_REPLIT_TOKEN': xReplitToken
+  try {
+    replitConnectionSettings = await fetch(
+      'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=google-mail',
+      {
+        headers: {
+          'Accept': 'application/json',
+          'X_REPLIT_TOKEN': xReplitToken
+        }
       }
-    }
-  ).then(res => res.json()).then(data => data.items?.[0]);
+    ).then(res => res.json()).then(data => data.items?.[0]);
 
-  const accessToken = connectionSettings?.settings?.access_token || connectionSettings.settings?.oauth?.credentials?.access_token;
-
-  if (!connectionSettings || !accessToken) {
-    throw new Error('Gmail not connected');
+    const accessToken = replitConnectionSettings?.settings?.access_token || replitConnectionSettings?.settings?.oauth?.credentials?.access_token;
+    return accessToken || null;
+  } catch {
+    return null;
   }
-  return accessToken;
 }
 
-// WARNING: Never cache this client.
-// Access tokens expire, so a new client must be created each time.
-// Always call this function again to get a fresh client.
 export async function getGmailClient() {
-  const accessToken = await getAccessToken();
-
-  const oauth2Client = new google.auth.OAuth2();
-  oauth2Client.setCredentials({
-    access_token: accessToken
-  });
-
-  return google.gmail({ version: 'v1', auth: oauth2Client });
+  try {
+    return await getGmailClientFromDB();
+  } catch {
+    const replitToken = await getReplitAccessToken();
+    if (replitToken) {
+      const oauth2Client = new google.auth.OAuth2();
+      oauth2Client.setCredentials({ access_token: replitToken });
+      return google.gmail({ version: 'v1', auth: oauth2Client });
+    }
+    throw new Error('Gmail not connected. Please connect your Google account in Settings.');
+  }
 }
 
-// Helper to parse email message data
+export async function checkGmailConnection(): Promise<{ connected: boolean; email?: string; source?: string }> {
+  const dbConnection = await isGoogleConnected();
+  if (dbConnection.connected) {
+    return { ...dbConnection, source: 'database' };
+  }
+  
+  const replitToken = await getReplitAccessToken();
+  if (replitToken) {
+    return { connected: true, source: 'replit' };
+  }
+  
+  return { connected: false };
+}
+
 function parseEmailMessage(message: any, emailData: any) {
   const headers = emailData.data.payload?.headers || [];
   const getHeader = (name: string) => headers.find((h: any) => h.name?.toLowerCase() === name.toLowerCase())?.value || '';
@@ -61,12 +74,10 @@ function parseEmailMessage(message: any, emailData: any) {
   const to = getHeader('To');
   const date = getHeader('Date');
   
-  // Extract sender name and email
   const fromMatch = from.match(/^(.+?)\s*<(.+?)>$/) || [null, from, from];
   const senderName = fromMatch[1]?.trim().replace(/^"|"$/g, '') || from;
   const senderEmail = fromMatch[2] || from;
 
-  // Get snippet/body
   const snippet = emailData.data.snippet || '';
   const body = getEmailBody(emailData.data.payload);
   const labelIds = emailData.data.labelIds || [];
@@ -88,7 +99,6 @@ function parseEmailMessage(message: any, emailData: any) {
   };
 }
 
-// Fetch emails from Gmail inbox (direct read, no storage)
 export async function fetchGmailInbox(maxResults: number = 50) {
   const gmail = await getGmailClient();
   
@@ -113,7 +123,6 @@ export async function fetchGmailInbox(maxResults: number = 50) {
   return emails;
 }
 
-// Fetch starred emails from Gmail (direct read, no storage)
 export async function fetchGmailStarred(maxResults: number = 50) {
   const gmail = await getGmailClient();
   
@@ -138,7 +147,6 @@ export async function fetchGmailStarred(maxResults: number = 50) {
   return emails;
 }
 
-// Fetch drafts from Gmail (direct read, no storage)
 export async function fetchGmailDrafts(maxResults: number = 50) {
   const gmail = await getGmailClient();
   
@@ -190,11 +198,9 @@ export async function fetchGmailDrafts(maxResults: number = 50) {
   return emails;
 }
 
-// Fetch archived emails from Gmail (no INBOX label, not TRASH/SPAM)
 export async function fetchGmailArchived(maxResults: number = 50) {
   const gmail = await getGmailClient();
   
-  // Search for emails that are not in INBOX, TRASH, SPAM, or DRAFT
   const response = await gmail.users.messages.list({
     userId: 'me',
     maxResults,
@@ -216,12 +222,6 @@ export async function fetchGmailArchived(maxResults: number = 50) {
   return emails;
 }
 
-// Legacy function for backwards compatibility
-export async function fetchGmailEmails(maxResults: number = 20) {
-  return fetchGmailInbox(maxResults);
-}
-
-// Extract email body from payload
 function getEmailBody(payload: any): string {
   if (!payload) return '';
 
@@ -247,7 +247,6 @@ function getEmailBody(payload: any): string {
   return '';
 }
 
-// Fetch Gmail labels
 export async function fetchGmailLabels() {
   const gmail = await getGmailClient();
   
@@ -258,7 +257,6 @@ export async function fetchGmailLabels() {
   return response.data.labels || [];
 }
 
-// Send email via Gmail
 export async function sendGmailEmail(to: string, subject: string, body: string) {
   const gmail = await getGmailClient();
   
