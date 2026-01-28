@@ -1,17 +1,17 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { fetchGmailEmails, fetchGmailLabels } from "./gmail";
+import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels } from "./gmail";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
-  // Sync emails from Gmail to database
+  // Sync emails from Gmail to database (for needs_review workflow)
   app.post("/api/sync/gmail", async (req, res) => {
     try {
-      const gmailEmails = await fetchGmailEmails(50);
+      const gmailEmails = await fetchGmailInbox(50);
       const syncedEmails = [];
       
       for (const email of gmailEmails) {
@@ -21,13 +21,13 @@ export async function registerRoutes(
           subject: email.subject,
           senderEmail: email.senderEmail,
           senderName: email.senderName,
-          bodyPreview: email.snippet,
+          bodyPreview: email.bodyPreview,
           receivedAt: new Date(email.receivedAt),
-          status: "inbox",
+          status: "needs_review",
           labelId: null,
-          isRead: !email.labelIds.includes("UNREAD"),
-          isStarred: email.labelIds.includes("STARRED"),
-          gmailLabels: email.labelIds,
+          isRead: email.isRead,
+          isStarred: email.isStarred,
+          gmailLabels: email.gmailLabels,
           gmailDraftId: null,
         });
         syncedEmails.push(synced);
@@ -43,6 +43,47 @@ export async function registerRoutes(
       }
       
       res.status(500).json({ error: message });
+    }
+  });
+
+  // Gmail direct read routes (no storage, real-time from Gmail)
+  app.get("/api/gmail/inbox", async (req, res) => {
+    try {
+      const emails = await fetchGmailInbox(50);
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Gmail inbox error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch inbox" });
+    }
+  });
+
+  app.get("/api/gmail/starred", async (req, res) => {
+    try {
+      const emails = await fetchGmailStarred(50);
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Gmail starred error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch starred" });
+    }
+  });
+
+  app.get("/api/gmail/drafts", async (req, res) => {
+    try {
+      const emails = await fetchGmailDrafts(50);
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Gmail drafts error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch drafts" });
+    }
+  });
+
+  app.get("/api/gmail/archived", async (req, res) => {
+    try {
+      const emails = await fetchGmailArchived(50);
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Gmail archived error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch archived" });
     }
   });
 

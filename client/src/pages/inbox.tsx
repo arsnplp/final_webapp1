@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -6,37 +6,69 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Star, MoreHorizontal, RefreshCw, Loader2, Mail } from "lucide-react";
+import { Star, MoreHorizontal, Mail, AlertCircle, RefreshCw } from "lucide-react";
 import type { Email, Label } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
-import { useToast } from "@/hooks/use-toast";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
 
-const pageConfig: Record<string, { title: string; filter: (email: Email) => boolean }> = {
+interface GmailEmail {
+  id: string;
+  gmailMessageId: string;
+  gmailThreadId: string;
+  subject: string;
+  senderEmail: string;
+  senderName: string;
+  bodyPreview: string;
+  body?: string;
+  receivedAt: string;
+  isRead: boolean;
+  isStarred: boolean;
+  gmailLabels: string[];
+  to?: string;
+  isDraft?: boolean;
+  draftId?: string;
+}
+
+type PageConfig = {
+  title: string;
+  apiEndpoint: string;
+  useDatabase: boolean;
+  filter?: (email: Email) => boolean;
+};
+
+const pageConfig: Record<string, PageConfig> = {
   "/inbox": { 
     title: "Boîte de réception", 
-    filter: (e) => e.status === "inbox"
+    apiEndpoint: "/api/gmail/inbox",
+    useDatabase: false,
   },
   "/starred": { 
     title: "Favoris", 
-    filter: (e) => e.isStarred === true
+    apiEndpoint: "/api/gmail/starred",
+    useDatabase: false,
   },
   "/drafts": { 
     title: "Brouillons", 
-    filter: (e) => e.status === "draft"
-  },
-  "/sent": { 
-    title: "Envoyés", 
-    filter: (e) => e.status === "sent"
-  },
-  "/needs-review": { 
-    title: "À traiter", 
-    filter: (e) => e.status === "needs_review"
+    apiEndpoint: "/api/gmail/drafts",
+    useDatabase: false,
   },
   "/archived": { 
     title: "Archivés", 
-    filter: (e) => e.status === "archived"
+    apiEndpoint: "/api/gmail/archived",
+    useDatabase: false,
+  },
+  "/needs-review": { 
+    title: "À traiter", 
+    apiEndpoint: "/api/emails",
+    useDatabase: true,
+    filter: (e) => e.status === "needs_review",
+  },
+  "/sent": { 
+    title: "Envoyés", 
+    apiEndpoint: "/api/emails",
+    useDatabase: true,
+    filter: (e) => e.status === "sent",
   },
 };
 
@@ -63,59 +95,7 @@ function EmailListSkeleton() {
   );
 }
 
-function EmptyState() {
-  const { toast } = useToast();
-  
-  const syncMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/sync/gmail");
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({
-        title: "Synchronisation réussie",
-        description: `${data.count} emails synchronisés depuis Gmail`,
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Erreur de synchronisation",
-        description: error.message || "Impossible de synchroniser Gmail",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const demoMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/demo/load");
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({
-        title: "Données chargées",
-        description: `${data.emails} emails et ${data.labels} étiquettes créés`,
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Erreur",
-        description: error.message || "Impossible de charger les données",
-        variant: "destructive",
-      });
-    },
-  });
-
+function EmptyState({ title }: { title: string }) {
   return (
     <Card className="border border-border/50 bg-card/80">
       <CardContent className="p-12 text-center space-y-4">
@@ -125,40 +105,112 @@ function EmptyState() {
         <div>
           <h3 className="text-lg font-semibold text-foreground mb-1">Aucun email</h3>
           <p className="text-muted-foreground text-sm">
-            Synchronisez vos emails Gmail ou chargez des données de démonstration
+            Pas d'email dans {title.toLowerCase()}
           </p>
-        </div>
-        <div className="flex items-center justify-center gap-3 flex-wrap">
-          <Button 
-            onClick={() => syncMutation.mutate()}
-            disabled={syncMutation.isPending || demoMutation.isPending}
-            data-testid="button-sync-empty"
-          >
-            {syncMutation.isPending ? (
-              <Loader2 size={18} className="animate-spin mr-2" />
-            ) : (
-              <RefreshCw size={18} className="mr-2" />
-            )}
-            Synchroniser Gmail
-          </Button>
-          <Button 
-            variant="outline"
-            onClick={() => demoMutation.mutate()}
-            disabled={syncMutation.isPending || demoMutation.isPending}
-            data-testid="button-load-demo"
-          >
-            {demoMutation.isPending ? (
-              <Loader2 size={18} className="animate-spin mr-2" />
-            ) : null}
-            Charger la démo
-          </Button>
         </div>
       </CardContent>
     </Card>
   );
 }
 
-function EmailItem({ email, labels }: { email: Email; labels: Label[] }) {
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Card className="border border-destructive/50 bg-card/80">
+      <CardContent className="p-12 text-center space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-full bg-destructive/10 flex items-center justify-center">
+          <AlertCircle size={32} className="text-destructive" />
+        </div>
+        <div>
+          <h3 className="text-lg font-semibold text-foreground mb-1">Erreur de connexion</h3>
+          <p className="text-muted-foreground text-sm">
+            {message}
+          </p>
+        </div>
+        <Button onClick={onRetry} variant="outline" data-testid="button-retry">
+          <RefreshCw size={16} className="mr-2" />
+          Réessayer
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function GmailEmailItem({ email }: { email: GmailEmail }) {
+  const senderName = email.senderName || email.senderEmail;
+  const initials = senderName
+    .split(" ")
+    .map(n => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+
+  const isUnread = !email.isRead;
+
+  return (
+    <Card 
+      className={`border border-border/50 bg-card/80 hover-elevate cursor-pointer transition-all ${
+        isUnread ? "bg-primary/5 border-primary/20" : ""
+      }`}
+      data-testid={`email-item-${email.id}`}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-center gap-4">
+          <Checkbox data-testid={`checkbox-email-${email.id}`} />
+          
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className={email.isStarred ? "text-warning" : "text-muted-foreground"}
+            data-testid={`button-star-${email.id}`}
+          >
+            <Star size={16} fill={email.isStarred ? "currentColor" : "none"} />
+          </Button>
+
+          <Avatar className="h-10 w-10">
+            <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className={`text-sm truncate ${isUnread ? "font-semibold text-foreground" : "font-medium text-foreground"}`} data-testid={`text-sender-${email.id}`}>
+                {email.isDraft ? `À: ${email.to || '(destinataire)'}` : senderName}
+              </span>
+              {email.isDraft && (
+                <Badge variant="outline" className="text-xs px-2 py-0 border-orange-500 text-orange-500 bg-orange-500/10">
+                  Brouillon
+                </Badge>
+              )}
+            </div>
+            <p className={`text-sm truncate ${isUnread ? "font-medium text-foreground" : "text-foreground"}`} data-testid={`text-subject-${email.id}`}>
+              {email.subject}
+            </p>
+            <p className="text-sm text-muted-foreground truncate" data-testid={`text-snippet-${email.id}`}>
+              {email.bodyPreview}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs text-muted-foreground" data-testid={`text-date-${email.id}`}>
+              {email.receivedAt && formatDistanceToNow(new Date(email.receivedAt), { addSuffix: true, locale: fr })}
+            </span>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="text-muted-foreground"
+              data-testid={`button-more-${email.id}`}
+            >
+              <MoreHorizontal size={16} />
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DatabaseEmailItem({ email, labels }: { email: Email; labels: Label[] }) {
   const label = labels.find(l => l.id === email.labelId);
   const senderName = email.senderName || email.senderEmail;
   const initials = senderName
@@ -214,6 +266,11 @@ function EmailItem({ email, labels }: { email: Email; labels: Label[] }) {
                   {label.name}
                 </Badge>
               )}
+              {email.aiConfidence !== null && email.aiConfidence !== undefined && (
+                <Badge variant="outline" className="text-xs px-2 py-0 border-primary text-primary bg-primary/10">
+                  IA: {Math.round(Number(email.aiConfidence || 0) * 100)}%
+                </Badge>
+              )}
             </div>
             <p className={`text-sm truncate ${isUnread ? "font-medium text-foreground" : "text-foreground"}`} data-testid={`text-subject-${email.id}`}>
               {email.subject}
@@ -245,37 +302,86 @@ function EmailItem({ email, labels }: { email: Email; labels: Label[] }) {
 export default function InboxPage() {
   const [location] = useLocation();
   
-  const config = pageConfig[location] || { title: "Emails", filter: () => true };
+  const config = pageConfig[location] || pageConfig["/inbox"];
   
-  const { data: emails, isLoading: emailsLoading } = useQuery<Email[]>({
+  const { data: gmailEmails, isLoading: gmailLoading, error: gmailError, refetch: gmailRefetch } = useQuery<GmailEmail[]>({
+    queryKey: [config.apiEndpoint],
+    enabled: !config.useDatabase,
+    staleTime: 30000,
+    retry: 1,
+  });
+
+  const { data: dbEmails, isLoading: dbLoading } = useQuery<Email[]>({
     queryKey: ["/api/emails"],
+    enabled: config.useDatabase,
   });
 
   const { data: labels } = useQuery<Label[]>({
     queryKey: ["/api/labels"],
   });
 
-  const filteredEmails = emails?.filter(config.filter) || [];
+  const isLoading = config.useDatabase ? dbLoading : gmailLoading;
+  const hasError = !config.useDatabase && gmailError;
+
+  const filteredDbEmails = config.filter && dbEmails ? dbEmails.filter(config.filter) : dbEmails || [];
+
+  const handleRefresh = () => {
+    if (config.useDatabase) {
+      queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
+    } else {
+      gmailRefetch();
+    }
+  };
 
   return (
     <div className="p-6 space-y-4" data-testid="inbox-page">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h1 className="text-2xl font-bold text-foreground" data-testid="page-title">{config.title}</h1>
-        <div className="text-sm text-muted-foreground" data-testid="email-count">
-          {filteredEmails.length} email{filteredEmails.length !== 1 ? "s" : ""}
+        <div className="flex items-center gap-3">
+          <Button 
+            variant="ghost" 
+            size="icon"
+            onClick={handleRefresh}
+            data-testid="button-refresh"
+          >
+            <RefreshCw size={18} />
+          </Button>
+          <span className="text-sm text-muted-foreground" data-testid="email-count">
+            {config.useDatabase 
+              ? `${filteredDbEmails.length} email${filteredDbEmails.length !== 1 ? "s" : ""}`
+              : `${gmailEmails?.length || 0} email${(gmailEmails?.length || 0) !== 1 ? "s" : ""}`
+            }
+          </span>
         </div>
       </div>
 
-      {emailsLoading ? (
+      {isLoading ? (
         <EmailListSkeleton />
-      ) : filteredEmails.length === 0 ? (
-        <EmptyState />
+      ) : hasError ? (
+        <ErrorState 
+          message={(gmailError as Error)?.message || "Impossible de charger les emails"} 
+          onRetry={() => gmailRefetch()} 
+        />
+      ) : config.useDatabase ? (
+        filteredDbEmails.length === 0 ? (
+          <EmptyState title={config.title} />
+        ) : (
+          <div className="space-y-2">
+            {filteredDbEmails.map(email => (
+              <DatabaseEmailItem key={email.id} email={email} labels={labels || []} />
+            ))}
+          </div>
+        )
       ) : (
-        <div className="space-y-2">
-          {filteredEmails.map(email => (
-            <EmailItem key={email.id} email={email} labels={labels || []} />
-          ))}
-        </div>
+        (gmailEmails?.length || 0) === 0 ? (
+          <EmptyState title={config.title} />
+        ) : (
+          <div className="space-y-2">
+            {gmailEmails?.map(email => (
+              <GmailEmailItem key={email.id} email={email} />
+            ))}
+          </div>
+        )
       )}
     </div>
   );
