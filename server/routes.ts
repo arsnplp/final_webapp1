@@ -1,12 +1,46 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import { type Server } from "http";
 import { storage } from "./storage";
+import { fetchGmailEmails, fetchGmailLabels } from "./gmail";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
+  // Sync emails from Gmail to database
+  app.post("/api/sync/gmail", async (req, res) => {
+    try {
+      const gmailEmails = await fetchGmailEmails(50);
+      const syncedEmails = [];
+      
+      for (const email of gmailEmails) {
+        const synced = await storage.upsertEmailByGmailId({
+          gmailMessageId: email.gmailMessageId,
+          gmailThreadId: email.gmailThreadId,
+          subject: email.subject,
+          senderEmail: email.senderEmail,
+          senderName: email.senderName,
+          snippet: email.snippet,
+          body: email.body,
+          receivedAt: new Date(email.receivedAt),
+          status: email.labelIds.includes("UNREAD") ? "unread" : "read",
+          labelId: null,
+          isFavorite: email.labelIds.includes("STARRED"),
+          isSpam: email.labelIds.includes("SPAM"),
+          isTrash: email.labelIds.includes("TRASH"),
+          gmailDraftId: null,
+        });
+        syncedEmails.push(synced);
+      }
+      
+      res.json({ success: true, count: syncedEmails.length });
+    } catch (error: any) {
+      console.error("Gmail sync error:", error);
+      res.status(500).json({ error: error.message || "Failed to sync Gmail" });
+    }
+  });
+
   app.get("/api/emails", async (req, res) => {
     try {
       const emails = await storage.getEmails();
@@ -28,12 +62,33 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/emails/:id", async (req, res) => {
+    try {
+      const email = await storage.updateEmail(req.params.id, req.body);
+      if (!email) {
+        return res.status(404).json({ error: "Email not found" });
+      }
+      res.json(email);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update email" });
+    }
+  });
+
   app.get("/api/labels", async (req, res) => {
     try {
       const labels = await storage.getLabels();
       res.json(labels);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch labels" });
+    }
+  });
+
+  app.post("/api/labels", async (req, res) => {
+    try {
+      const label = await storage.createLabel(req.body);
+      res.json(label);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create label" });
     }
   });
 
@@ -79,6 +134,16 @@ export async function registerRoutes(
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch sidebar stats" });
+    }
+  });
+
+  // Gmail connection status
+  app.get("/api/gmail/status", async (req, res) => {
+    try {
+      await fetchGmailLabels();
+      res.json({ connected: true });
+    } catch (error: any) {
+      res.json({ connected: false, error: error.message });
     }
   });
 

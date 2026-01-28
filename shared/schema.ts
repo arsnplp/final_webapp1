@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -9,38 +9,52 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
 });
 
+export const emails = pgTable("emails", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gmailMessageId: text("gmail_message_id").notNull().unique(),
+  gmailThreadId: text("gmail_thread_id").notNull(),
+  subject: text("subject").notNull().default(""),
+  senderEmail: text("sender_email").notNull(),
+  senderName: text("sender_name").notNull(),
+  snippet: text("snippet").notNull().default(""),
+  body: text("body").notNull().default(""),
+  receivedAt: timestamp("received_at").notNull().defaultNow(),
+  status: text("status").notNull().default("unread"),
+  labelId: varchar("label_id"),
+  isFavorite: boolean("is_favorite").notNull().default(false),
+  isSpam: boolean("is_spam").notNull().default(false),
+  isTrash: boolean("is_trash").notNull().default(false),
+  gmailDraftId: text("gmail_draft_id"),
+});
+
+export const labels = pgTable("labels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("#7B3FF2"),
+  icon: text("icon").notNull().default("hash"),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
 });
 
+export const insertEmailSchema = createInsertSchema(emails).omit({
+  id: true,
+});
+
+export const insertLabelSchema = createInsertSchema(labels).omit({
+  id: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
-export interface Email {
-  id: string;
-  gmailMessageId: string;
-  gmailThreadId: string;
-  subject: string;
-  senderEmail: string;
-  senderName: string;
-  snippet: string;
-  body: string;
-  receivedAt: string;
-  status: "unread" | "read" | "draft" | "needs_review" | "sent";
-  labelId: string | null;
-  isFavorite: boolean;
-  isSpam: boolean;
-  isTrash: boolean;
-  gmailDraftId: string | null;
-}
+export type InsertEmail = z.infer<typeof insertEmailSchema>;
+export type Email = typeof emails.$inferSelect;
 
-export interface Label {
-  id: string;
-  name: string;
-  color: string;
-  icon: string;
-}
+export type InsertLabel = z.infer<typeof insertLabelSchema>;
+export type Label = typeof labels.$inferSelect;
 
 export interface DashboardStats {
   emailsEntrants: number;
@@ -82,31 +96,3 @@ export interface SidebarStats {
   spam: number;
   trash: number;
 }
-
-export const emailSchema = z.object({
-  id: z.string(),
-  gmailMessageId: z.string(),
-  gmailThreadId: z.string(),
-  subject: z.string(),
-  senderEmail: z.string(),
-  senderName: z.string(),
-  snippet: z.string(),
-  body: z.string(),
-  receivedAt: z.string(),
-  status: z.enum(["unread", "read", "draft", "needs_review", "sent"]),
-  labelId: z.string().nullable(),
-  isFavorite: z.boolean(),
-  isSpam: z.boolean(),
-  isTrash: z.boolean(),
-  gmailDraftId: z.string().nullable(),
-});
-
-export const labelSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  color: z.string(),
-  icon: z.string(),
-});
-
-export type InsertEmail = z.infer<typeof emailSchema>;
-export type InsertLabel = z.infer<typeof labelSchema>;
