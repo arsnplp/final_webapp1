@@ -117,10 +117,33 @@ export async function registerRoutes(
       // Clean up the values - remove any extra quotes or whitespace
       if (clientId) {
         clientId = String(clientId).trim().replace(/^["']+|["']+$/g, '');
+        
+        // Validate Client ID format (should end with .apps.googleusercontent.com)
+        if (!clientId.endsWith('.apps.googleusercontent.com')) {
+          return res.status(400).json({ 
+            error: "Le Client ID doit se terminer par '.apps.googleusercontent.com'. Vérifiez que vous avez copié la bonne valeur." 
+          });
+        }
+        
         await storage.setSetting('google_client_id', clientId, 'Google OAuth Client ID');
       }
+      
       if (clientSecret) {
         clientSecret = String(clientSecret).trim().replace(/^["']+|["']+$/g, '');
+        
+        // Validate Client Secret format (should start with GOCSPX- and not contain JSON artifacts)
+        if (!clientSecret.startsWith('GOCSPX-')) {
+          return res.status(400).json({ 
+            error: "Le Client Secret doit commencer par 'GOCSPX-'. Vérifiez que vous avez copié uniquement le secret (pas le fichier JSON)." 
+          });
+        }
+        
+        if (clientSecret.includes('redirect_uri') || clientSecret.includes('{') || clientSecret.includes('}')) {
+          return res.status(400).json({ 
+            error: "Le Client Secret semble contenir du JSON. Copiez uniquement la valeur du secret, pas le fichier JSON entier." 
+          });
+        }
+        
         await storage.setSetting('google_client_secret', clientSecret, 'Google OAuth Client Secret');
       }
       

@@ -105,7 +105,11 @@ function IntegrationsSection() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      return res.json();
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Erreur de configuration");
+      }
+      return json;
     },
     onSuccess: () => {
       toast({ title: "Configuration sauvegardée", description: "Les identifiants OAuth ont été enregistrés." });
@@ -114,8 +118,8 @@ function IntegrationsSection() {
       setClientSecret("");
       setShowConfig(false);
     },
-    onError: () => {
-      toast({ title: "Erreur", description: "Impossible de sauvegarder la configuration.", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: "Erreur de validation", description: error.message, variant: "destructive" });
     },
   });
 
