@@ -1,0 +1,3230 @@
+[
+  {
+    "table_schema": "auth",
+    "table_name": "audit_log_entries",
+    "columns": [
+      {
+        "column": "instance_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "payload",
+        "type": "json",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ip_address",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": "''::character varying"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "flow_state",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "auth_code",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "code_challenge_method",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "code_challenge",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "provider_type",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "provider_access_token",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "provider_refresh_token",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "authentication_method",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "auth_code_issued_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "identities",
+    "columns": [
+      {
+        "column": "provider_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "identity_data",
+        "type": "jsonb",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "provider",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "last_sign_in_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "gen_random_uuid()"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "instances",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "uuid",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "raw_base_config",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "mfa_amr_claims",
+    "columns": [
+      {
+        "column": "session_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "authentication_method",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "mfa_challenges",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "factor_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "verified_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ip_address",
+        "type": "inet",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "otp_code",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "web_authn_session_data",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "mfa_factors",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "friendly_name",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "factor_type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "status",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "secret",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "phone",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "last_challenged_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "web_authn_credential",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "web_authn_aaguid",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "last_webauthn_challenge_data",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "oauth_authorizations",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "authorization_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "client_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "redirect_uri",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "scope",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "state",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "resource",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "code_challenge",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "code_challenge_method",
+        "type": "USER-DEFINED",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "response_type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": "'code'::auth.oauth_response_type"
+      },
+      {
+        "column": "status",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": "'pending'::auth.oauth_authorization_status"
+      },
+      {
+        "column": "authorization_code",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "expires_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "(now() + '00:03:00'::interval)"
+      },
+      {
+        "column": "approved_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "nonce",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "oauth_client_states",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "provider_type",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "code_verifier",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "oauth_clients",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "client_secret_hash",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "registration_type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "redirect_uris",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "grant_types",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "client_name",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "client_uri",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "logo_uri",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "deleted_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "client_type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": "'confidential'::auth.oauth_client_type"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "oauth_consents",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "client_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "scopes",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "granted_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "revoked_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "one_time_tokens",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "token_type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "token_hash",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "relates_to",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp without time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp without time zone",
+        "nullable": "NO",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "refresh_tokens",
+    "columns": [
+      {
+        "column": "instance_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "id",
+        "type": "bigint",
+        "nullable": "NO",
+        "default": "nextval('auth.refresh_tokens_id_seq'::regclass)"
+      },
+      {
+        "column": "token",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "revoked",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "parent",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "session_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "saml_providers",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "sso_provider_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "entity_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "metadata_xml",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "metadata_url",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "attribute_mapping",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "name_id_format",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "saml_relay_states",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "sso_provider_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "request_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "for_email",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "redirect_to",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "flow_state_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "schema_migrations",
+    "columns": [
+      {
+        "column": "version",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "sessions",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "user_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "factor_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "aal",
+        "type": "USER-DEFINED",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "not_after",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "refreshed_at",
+        "type": "timestamp without time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "user_agent",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ip",
+        "type": "inet",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "tag",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "oauth_client_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "refresh_token_hmac_key",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "refresh_token_counter",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "scopes",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "sso_domains",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "sso_provider_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "domain",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "sso_providers",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "resource_id",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "disabled",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "auth",
+    "table_name": "users",
+    "columns": [
+      {
+        "column": "instance_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "aud",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "role",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "encrypted_password",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email_confirmed_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "invited_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "confirmation_token",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "confirmation_sent_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "recovery_token",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "recovery_sent_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email_change_token_new",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email_change",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email_change_sent_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "last_sign_in_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "raw_app_meta_data",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "raw_user_meta_data",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_super_admin",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "phone",
+        "type": "text",
+        "nullable": "YES",
+        "default": "NULL::character varying"
+      },
+      {
+        "column": "phone_confirmed_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "phone_change",
+        "type": "text",
+        "nullable": "YES",
+        "default": "''::character varying"
+      },
+      {
+        "column": "phone_change_token",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": "''::character varying"
+      },
+      {
+        "column": "phone_change_sent_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "confirmed_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email_change_token_current",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": "''::character varying"
+      },
+      {
+        "column": "email_change_confirm_status",
+        "type": "smallint",
+        "nullable": "YES",
+        "default": "0"
+      },
+      {
+        "column": "banned_until",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "reauthentication_token",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": "''::character varying"
+      },
+      {
+        "column": "reauthentication_sent_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_sso_user",
+        "type": "boolean",
+        "nullable": "NO",
+        "default": "false"
+      },
+      {
+        "column": "deleted_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_anonymous",
+        "type": "boolean",
+        "nullable": "NO",
+        "default": "false"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "extensions",
+    "table_name": "pg_stat_statements",
+    "columns": [
+      {
+        "column": "userid",
+        "type": "oid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "dbid",
+        "type": "oid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "toplevel",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "queryid",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "query",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "plans",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "total_plan_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "min_plan_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "max_plan_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "mean_plan_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "stddev_plan_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "calls",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "total_exec_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "min_exec_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "max_exec_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "mean_exec_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "stddev_exec_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "rows",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "shared_blks_hit",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "shared_blks_read",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "shared_blks_dirtied",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "shared_blks_written",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "local_blks_hit",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "local_blks_read",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "local_blks_dirtied",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "local_blks_written",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "temp_blks_read",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "temp_blks_written",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "shared_blk_read_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "shared_blk_write_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "local_blk_read_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "local_blk_write_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "temp_blk_read_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "temp_blk_write_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "wal_records",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "wal_fpi",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "wal_bytes",
+        "type": "numeric",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_functions",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_generation_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_inlining_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_inlining_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_optimization_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_optimization_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_emission_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_emission_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_deform_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "jit_deform_time",
+        "type": "double precision",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "stats_since",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "minmax_stats_since",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "extensions",
+    "table_name": "pg_stat_statements_info",
+    "columns": [
+      {
+        "column": "dealloc",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "stats_reset",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "app_settings",
+    "columns": [
+      {
+        "column": "key",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "value",
+        "type": "jsonb",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "description",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "key"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "company_documents",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "uuid_generate_v4()"
+      },
+      {
+        "column": "title",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "content",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "type",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "category",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_active",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "true"
+      },
+      {
+        "column": "file_url",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "version",
+        "type": "integer",
+        "nullable": "YES",
+        "default": "1"
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "dashboard_stats",
+    "columns": [
+      {
+        "column": "inbox_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "needs_review_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "draft_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sent_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "today_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "today_sent",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "unread_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "avg_response_hours",
+        "type": "numeric",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "emails",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "uuid_generate_v4()"
+      },
+      {
+        "column": "subject",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "body_preview",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sender_email",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "sender_name",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_message_id",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "gmail_thread_id",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "gmail_draft_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_labels",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": "'[]'::jsonb"
+      },
+      {
+        "column": "label_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "status",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": "'inbox'::character varying"
+      },
+      {
+        "column": "has_attachments",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "false"
+      },
+      {
+        "column": "attachment_count",
+        "type": "integer",
+        "nullable": "YES",
+        "default": "0"
+      },
+      {
+        "column": "received_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "processed_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sent_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_read",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "false"
+      },
+      {
+        "column": "is_starred",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "false"
+      },
+      {
+        "column": "ai_confidence",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ai_can_respond",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ai_reason",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": [
+      {
+        "column": "label_id",
+        "references_table": "labels",
+        "references_column": "id"
+      }
+    ]
+  },
+  {
+    "table_schema": "public",
+    "table_name": "emails_list",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "subject",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "body_preview",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sender_email",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sender_name",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "status",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "received_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_read",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_starred",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "has_attachments",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "attachment_count",
+        "type": "integer",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_message_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_thread_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_draft_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ai_confidence",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ai_can_respond",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "label_name",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "label_color",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "label_icon",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "needs_review",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "has_unread_notification",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "emails_needs_action",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "subject",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "body_preview",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sender_email",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sender_name",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_message_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_thread_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_draft_id",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "gmail_labels",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "label_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "status",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "has_attachments",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "attachment_count",
+        "type": "integer",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "received_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "processed_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sent_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_read",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_starred",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ai_confidence",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ai_can_respond",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "ai_reason",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "label_name",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "label_color",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "notification_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "label_statistics",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "name",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "color",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "email_count",
+        "type": "integer",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "needs_review_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "draft_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "sent_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "inbox_count",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "labels",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "uuid_generate_v4()"
+      },
+      {
+        "column": "name",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "description",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "color",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": "'#3B82F6'::character varying"
+      },
+      {
+        "column": "icon",
+        "type": "character varying",
+        "nullable": "YES",
+        "default": "'tag'::character varying"
+      },
+      {
+        "column": "is_active",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "true"
+      },
+      {
+        "column": "email_count",
+        "type": "integer",
+        "nullable": "YES",
+        "default": "0"
+      },
+      {
+        "column": "last_used_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "public",
+    "table_name": "notifications",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "uuid_generate_v4()"
+      },
+      {
+        "column": "email_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "type",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "title",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "message",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "is_read",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "false"
+      },
+      {
+        "column": "read_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": [
+      {
+        "column": "email_id",
+        "references_table": "emails",
+        "references_column": "id"
+      }
+    ]
+  },
+  {
+    "table_schema": "realtime",
+    "table_name": "messages",
+    "columns": [
+      {
+        "column": "topic",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "extension",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "payload",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "event",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "private",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "false"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp without time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "inserted_at",
+        "type": "timestamp without time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "gen_random_uuid()"
+      }
+    ],
+    "primary_keys": [
+      "id",
+      "inserted_at"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "realtime",
+    "table_name": "schema_migrations",
+    "columns": [
+      {
+        "column": "version",
+        "type": "bigint",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "inserted_at",
+        "type": "timestamp without time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "version",
+      "version"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "realtime",
+    "table_name": "subscription",
+    "columns": [
+      {
+        "column": "id",
+        "type": "bigint",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "subscription_id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "entity",
+        "type": "regclass",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "filters",
+        "type": "ARRAY",
+        "nullable": "NO",
+        "default": "'{}'::realtime.user_defined_filter[]"
+      },
+      {
+        "column": "claims",
+        "type": "jsonb",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "claims_role",
+        "type": "regrole",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp without time zone",
+        "nullable": "NO",
+        "default": "timezone('utc'::text, now())"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "buckets",
+    "columns": [
+      {
+        "column": "id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "name",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "owner",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "public",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "false"
+      },
+      {
+        "column": "avif_autodetection",
+        "type": "boolean",
+        "nullable": "YES",
+        "default": "false"
+      },
+      {
+        "column": "file_size_limit",
+        "type": "bigint",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "allowed_mime_types",
+        "type": "ARRAY",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "owner_id",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": "'STANDARD'::storage.buckettype"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "buckets_analytics",
+    "columns": [
+      {
+        "column": "name",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": "'ANALYTICS'::storage.buckettype"
+      },
+      {
+        "column": "format",
+        "type": "text",
+        "nullable": "NO",
+        "default": "'ICEBERG'::text"
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "gen_random_uuid()"
+      },
+      {
+        "column": "deleted_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "buckets_vectors",
+    "columns": [
+      {
+        "column": "id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "type",
+        "type": "USER-DEFINED",
+        "nullable": "NO",
+        "default": "'VECTOR'::storage.buckettype"
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "migrations",
+    "columns": [
+      {
+        "column": "id",
+        "type": "integer",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "name",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "hash",
+        "type": "character varying",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "executed_at",
+        "type": "timestamp without time zone",
+        "nullable": "YES",
+        "default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "objects",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "gen_random_uuid()"
+      },
+      {
+        "column": "bucket_id",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "name",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "owner",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "last_accessed_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "metadata",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "path_tokens",
+        "type": "ARRAY",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "version",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "owner_id",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "user_metadata",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "level",
+        "type": "integer",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "prefixes",
+    "columns": [
+      {
+        "column": "bucket_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "name",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "level",
+        "type": "integer",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "level",
+      "bucket_id",
+      "name"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "s3_multipart_uploads",
+    "columns": [
+      {
+        "column": "id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "in_progress_size",
+        "type": "bigint",
+        "nullable": "NO",
+        "default": "0"
+      },
+      {
+        "column": "upload_signature",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "bucket_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "key",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "version",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "owner_id",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "user_metadata",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "s3_multipart_uploads_parts",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "gen_random_uuid()"
+      },
+      {
+        "column": "upload_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "size",
+        "type": "bigint",
+        "nullable": "NO",
+        "default": "0"
+      },
+      {
+        "column": "part_number",
+        "type": "integer",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "bucket_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "key",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "etag",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "owner_id",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "version",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "storage",
+    "table_name": "vector_indexes",
+    "columns": [
+      {
+        "column": "id",
+        "type": "text",
+        "nullable": "NO",
+        "default": "gen_random_uuid()"
+      },
+      {
+        "column": "name",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "bucket_id",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "data_type",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "dimension",
+        "type": "integer",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "distance_metric",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "metadata_configuration",
+        "type": "jsonb",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "now()"
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "vault",
+    "table_name": "decrypted_secrets",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "name",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "description",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "secret",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "decrypted_secret",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "key_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "nonce",
+        "type": "bytea",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "YES",
+        "default": null
+      }
+    ],
+    "primary_keys": null,
+    "foreign_keys": null
+  },
+  {
+    "table_schema": "vault",
+    "table_name": "secrets",
+    "columns": [
+      {
+        "column": "id",
+        "type": "uuid",
+        "nullable": "NO",
+        "default": "gen_random_uuid()"
+      },
+      {
+        "column": "name",
+        "type": "text",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "description",
+        "type": "text",
+        "nullable": "NO",
+        "default": "''::text"
+      },
+      {
+        "column": "secret",
+        "type": "text",
+        "nullable": "NO",
+        "default": null
+      },
+      {
+        "column": "key_id",
+        "type": "uuid",
+        "nullable": "YES",
+        "default": null
+      },
+      {
+        "column": "nonce",
+        "type": "bytea",
+        "nullable": "YES",
+        "default": "vault._crypto_aead_det_noncegen()"
+      },
+      {
+        "column": "created_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "CURRENT_TIMESTAMP"
+      },
+      {
+        "column": "updated_at",
+        "type": "timestamp with time zone",
+        "nullable": "NO",
+        "default": "CURRENT_TIMESTAMP"
+      }
+    ],
+    "primary_keys": [
+      "id"
+    ],
+    "foreign_keys": null
+  }
+]

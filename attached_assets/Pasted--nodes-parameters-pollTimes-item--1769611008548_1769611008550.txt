@@ -1,0 +1,936 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "INBOX"
+          ],
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [
+        336,
+        224
+      ],
+      "id": "968fc872-3a0c-4d40-97f8-40212d15c047",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "k8MgH34ncYwI2TFK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {}
+      },
+      "name": "Charger Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        816,
+        240
+      ],
+      "id": "8c3e7a74-7fe8-4e36-a7ee-48a2e0ff7758",
+      "webhookId": "ed47c339-a8b3-4451-bf6d-59700ade722a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "k8MgH34ncYwI2TFK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Parser Email — MULTI-ITEM SAFE (FIX subject + sender not-null)\n// Compatible si Gmail node renvoie headers en objet OU en tableau payload.headers\n\nconst email = $json;\n\n// -------- helpers --------\nfunction getHeader(name) {\n  const n = name.toLowerCase();\n\n  // Case 1: headers as object: { subject, from, ... }\n  if (email.headers && typeof email.headers === \"object\") {\n    for (const [k, v] of Object.entries(email.headers)) {\n      if (k.toLowerCase() === n) return v;\n    }\n  }\n\n  // Case 2: Gmail raw payload: payload.headers = [{name, value}, ...]\n  const arr =\n    email.payload?.headers ||\n    email.payload?.header || // just in case\n    [];\n\n  if (Array.isArray(arr)) {\n    const found = arr.find((h) => (h.name || \"\").toLowerCase() === n);\n    return found?.value || null;\n  }\n\n  return null;\n}\n\nfunction parseFrom(fromRaw) {\n  if (!fromRaw || typeof fromRaw !== \"string\") {\n    return { senderEmail: null, senderName: null };\n  }\n\n  // Typical: \"Name <email@domain.com>\"\n  const emailMatch = fromRaw.match(/<\\s*([^>]+)\\s*>/);\n  const senderEmail = (emailMatch?.[1] || \"\").trim() || null;\n\n  // Name part before <\n  const namePart = fromRaw.split(\"<\")[0]?.trim() || null;\n\n  // If it was just \"email@domain.com\"\n  const plainEmail =\n    !senderEmail && /@/.test(fromRaw) ? fromRaw.trim() : null;\n\n  return {\n    senderEmail: senderEmail || plainEmail,\n    senderName: namePart && namePart !== senderEmail ? namePart : null,\n  };\n}\n\n// -------- extract fields --------\n\n// ✅ SUBJECT never null\nconst subjectRaw = getHeader(\"Subject\");\nconst subject =\n  subjectRaw && String(subjectRaw).trim()\n    ? String(subjectRaw).trim()\n    : \"(Sans objet)\";\n\n// ✅ FROM robust\nconst fromRaw = getHeader(\"From\") || getHeader(\"Reply-To\");\nconst { senderEmail: senderEmailParsed, senderName: senderNameParsed } =\n  parseFrom(fromRaw);\n\n// ✅ BODY (simplified Gmail node should provide these)\nconst body =\n  email.textPlain ||\n  email.text ||\n  email.snippet ||\n  email.body ||\n  \"\";\n\n// ✅ received date never null\nconst receivedDate = email.internalDate\n  ? new Date(Number(email.internalDate))\n  : new Date();\n\n// ✅ sender_email NOT NULL safe fallback\nconst sender_email =\n  senderEmailParsed ||\n  // fallback if n8n provides it differently:\n  email.from?.email ||\n  email.fromEmail ||\n  email.senderEmail ||\n  \"unknown@unknown.local\";\n\n// ✅ sender_name NOT NULL safe fallback (si ta colonne est NOT NULL)\nconst sender_name =\n  senderNameParsed ||\n  email.from?.name ||\n  email.fromName ||\n  email.senderName ||\n  \"Inconnu\";\n\n// OUTPUT\nreturn {\n  gmail_message_id: email.id,\n  gmail_thread_id: email.threadId,\n  subject,\n  body,\n  body_preview: body.slice(0, 300),\n  sender_email,\n  sender_name,\n  received_date: receivedDate,\n};\n"
+      },
+      "name": "Parser Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        240
+      ],
+      "id": "a483457a-b9c7-4373-8605-9116902a7b7b"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "labels",
+        "returnAll": true
+      },
+      "name": "Charger Labels",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        864,
+        0
+      ],
+      "id": "69d18d67-3219-4ea0-bd03-04fe0c8754b1",
+      "credentials": {
+        "supabaseApi": {
+          "id": "9BKY8Ltlz3VNor2B",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// 🔹 Email parsé (SOURCE DE VÉRITÉ)\nconst email = $items(\"Parser Email\")[0]?.json || {};\n\n// 🔹 Thread Gmail (si présent)\nconst thread = $json || {};\n\n// 🔹 Docs & labels globaux\nconst docsData = $items(\"Normalize Docs\")[0]?.json || {};\nconst labelsData = $items(\"Normalize Labels\")[0]?.json || {};\n\n// Sécurité email\nconst subject = email.subject || \"Objet manquant\";\nconst customer_email = email.sender_email || \"unknown@unknown.local\";\nconst customer_name = email.sender_name || \"Inconnu\";\nconst email_body = email.body || email.body_preview || \"\";\n\n// Docs & labels\nconst docsText = docsData.docsText || \"\";\nconst labels = labelsData.labels || [];\nconst labelsText = labels.join(\"\\n\");\n\n// PROMPT CLASSIFICATION\nconst classification_prompt = `\nTu es un classificateur d'email strict.\n\nLABELS DISPONIBLES:\n${labelsText || \"Aucun label\"}\n\nEMAIL A CLASSIFIER:\nDe: ${customer_email}\nObjet: ${subject}\nMessage: ${email_body}\n\nRéponds UNIQUEMENT avec le nom exact d'un label.\nSi aucun ne correspond, réponds \"UNKNOWN\".\n`.trim();\n\n// PROMPT DECISION\nconst decision_prompt = `\nTu es un assistant de support client.\n\nBASE DE CONNAISSANCES:\n${docsText || \"Aucun document\"}\n\nEMAIL DU CLIENT:\nDe: ${customer_email} (${customer_name})\nObjet: ${subject}\nMessage: ${email_body}\n\nCONTEXTE DU THREAD (si présent):\n${thread.snippet || \"Aucun historique\"}\n\nREGLES:\n1. Utilise UNIQUEMENT la base de connaissances\n2. N'invente JAMAIS d'information\n3. Si tu ne peux pas répondre, mets can_respond = false\n\nRéponds en JSON strict :\n{\"can_respond\": true/false, \"reason\": \"explication\", \"response\": \"réponse client ou null\"}\n`.trim();\n\nreturn {\n  gmail_message_id: email.gmail_message_id,\n  gmail_thread_id: email.gmail_thread_id,\n  subject,\n  customer_name,\n  customer_email,\n  email_body,\n  labels,\n  docsText,\n  classification_prompt,\n  decision_prompt,\n};"
+      },
+      "name": "Contexte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        256
+      ],
+      "id": "d1b34667-62c2-4da9-9b02-ec638336af7f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"claude-sonnet-4-20250514\", max_tokens: 50, messages: [{ role: \"user\", content: $json.classification_prompt }] }) }}",
+        "options": {}
+      },
+      "name": "IA Classification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2256,
+        -48
+      ],
+      "id": "5516ed54-66ef-4327-a5d4-05694e0cbf14",
+      "credentials": {
+        "anthropicApi": {
+          "id": "nJxZHhhEaddXlWGG",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Extract Label — SAFE + WHITELIST\n// Empêche toute hallucination de label\n\n// Label brut retourné par l'IA\nconst rawText =\n  $json.content?.[0]?.text ||\n  \"\";\n\nconst rawLabel = rawText.trim();\n\n// Labels autorisés (depuis Normalize Labels)\nconst labelsData = $items(\"Normalize Labels\")?.[0]?.json || {};\nconst whitelist = Array.isArray(labelsData.labels)\n  ? labelsData.labels\n  : [];\n\n// Normalisation\nconst normalized = rawLabel.toUpperCase();\n\n// Validation finale\nconst finalLabel = whitelist.includes(normalized)\n  ? normalized\n  : \"UNKNOWN\";\n\n// OUTPUT\nreturn {\n  label: finalLabel,\n  label_raw: rawLabel\n};"
+      },
+      "name": "Extract Label",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2432,
+        -48
+      ],
+      "id": "91d7be55-8d25-472f-90ca-733e38a717ad"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "emails",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gmail_message_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Parser Email').first().json.gmail_message_id }}"
+            }
+          ]
+        },
+        "dataToSend": "=defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "gmail_labels",
+              "fieldValue": "={{ $json.label }}"
+            }
+          ]
+        }
+      },
+      "name": "Update Label",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2608,
+        -48
+      ],
+      "id": "697f601f-ada2-4ccb-b41f-a7c590533769",
+      "credentials": {
+        "supabaseApi": {
+          "id": "9BKY8Ltlz3VNor2B",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-sonnet-4-20250514"
+            },
+            {
+              "name": "max_tokens",
+              "value": "={{ 3000 }}"
+            },
+            {
+              "name": "messages",
+              "value": "={{ [\n  { role: \"user\", content: $json.decision_prompt }\n] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "IA Decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        464
+      ],
+      "id": "76d00e9b-bf15-450c-b422-d1f00734d15d",
+      "credentials": {
+        "anthropicApi": {
+          "id": "nJxZHhhEaddXlWGG",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.can_respond }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "id": "e47d5432-518d-4ec1-b48f-380d39e6f283"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "IF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2624,
+        464
+      ],
+      "id": "332386b4-9bc4-4d13-b393-557f7295f332"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Prep OUI — draft de réponse automatique (multi-item safe)\n\nconst email = $json;\n\n// 🔁 Source fiable : Parser Email\nconst threadId =\n  $node[\"Parser Email\"]?.json?.gmail_thread_id ||\n  null;\n\nconst to =\n  email.customer_email ||\n  $node[\"Parser Email\"]?.json?.sender_email ||\n  null;\n\nconst subject =\n  \"Re: \" + (\n    email.subject ||\n    $node[\"Parser Email\"]?.json?.subject ||\n    \"Votre demande\"\n  );\n\nconst message =\n  email.response ||\n  \"Bonjour,\\n\\nMerci pour votre message.\\n\\n— Support\";\n\nreturn {\n  to,\n  subject,\n  message,\n  threadId // 👈 OBLIGATOIRE pour rattacher au mail\n};"
+      },
+      "name": "Prep OUI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2848,
+        256
+      ],
+      "id": "de197e94-315e-4b4b-a4f0-5a3c91fd970f"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.message }}",
+        "options": {
+          "threadId": "={{ $json.threadId }}"
+        }
+      },
+      "name": "Draft OUI",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3040,
+        256
+      ],
+      "id": "7dd7285d-2dea-448f-89de-1a29757d2a9a",
+      "webhookId": "7d63ffce-b215-4fe3-9c31-4f7bdb2e090e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "k8MgH34ncYwI2TFK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "emails",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gmail_message_id",
+              "condition": "eq",
+              "keyValue": "={{ $node[\"Parser Email\"].json.gmail_message_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "gmail_draft_id",
+              "fieldValue": "={{ $json.id }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "draft"
+            }
+          ]
+        }
+      },
+      "name": "Update Draft",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3232,
+        256
+      ],
+      "id": "77965755-108f-400b-a392-8faee0e69f3a",
+      "credentials": {
+        "supabaseApi": {
+          "id": "9BKY8Ltlz3VNor2B",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Prep NON — draft interne (multi-item safe)\n\nconst email = $json;\n\n// 🔁 On va chercher le threadId depuis Parser Email\nconst threadId =\n  $node[\"Parser Email\"]?.json?.gmail_thread_id ||\n  null;\n\nconst reason =\n  email.reason ||\n  \"Informations insuffisantes pour répondre automatiquement.\";\n\nconst subject = \"⚠️ Action requise – réponse manuelle nécessaire\";\n\nconst message = `Bonjour,\n\nL’assistant IA n’a pas pu répondre automatiquement à ce message client.\n\nRaison :\n${reason}\n\nMerci de vérifier la demande et de rédiger une réponse manuelle si nécessaire.\n\n— Assistant IA`;\n\nreturn {\n  subject,\n  message,\n  threadId // 👈 MAINTENANT GARANTI\n};"
+      },
+      "name": "Prep NON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2848,
+        656
+      ],
+      "id": "05674b1a-c783-4905-96da-ea508e20db24"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.message }}",
+        "options": {
+          "threadId": "={{ $json.threadId }}"
+        }
+      },
+      "name": "Draft NON",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3040,
+        656
+      ],
+      "id": "895c51f1-5f12-4f63-8708-0e30f3b95e0e",
+      "webhookId": "27a2394b-8995-4897-a0ee-910976342485",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "k8MgH34ncYwI2TFK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "emails",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gmail_message_id",
+              "condition": "eq",
+              "keyValue": "={{ $node[\"Parser Email\"].json.gmail_message_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "needs_review"
+            }
+          ]
+        }
+      },
+      "name": "Update Review",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3216,
+        656
+      ],
+      "id": "371947b0-2c24-4f67-9186-7eabb4528378",
+      "credentials": {
+        "supabaseApi": {
+          "id": "9BKY8Ltlz3VNor2B",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "17c77381-bb46-485b-a655-5238f451a8bb",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1376,
+        240
+      ],
+      "id": "16745fac-aeac-4849-982a-fc3c9af91a4f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $node[\"Parser Email\"].json.gmail_message_id }}\n"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3472,
+        448
+      ],
+      "id": "c489a6d7-fb82-497c-afce-b0b38e96751c",
+      "name": "Mark a message as read",
+      "webhookId": "6f5ad143-7fc1-443b-9e73-4d7735df125c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "k8MgH34ncYwI2TFK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Parse IA reponse — TOLERANT & PROD SAFE\n// Jamais d'erreur bloquante\n\nconst email = $json;\n\n// Récupération texte IA\nconst text =\n  email.content?.[0]?.text ||\n  \"\";\n\n// Sécurité : réponse vide\nif (!text.trim()) {\n  return {\n    gmail_message_id: email.gmail_message_id,\n    can_respond: false,\n    reason: \"Réponse IA vide\",\n    response: null\n  };\n}\n\n// Nettoyage éventuel\nlet cleaned = text\n  .replace(/```json/gi, \"\")\n  .replace(/```/g, \"\")\n  .trim();\n\n// Tentative de parsing JSON\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  return {\n    gmail_message_id: email.gmail_message_id,\n    can_respond: false,\n    reason: \"JSON IA invalide\",\n    response: null\n  };\n}\n\n// Validation stricte\nconst canRespond = parsed.can_respond === true;\nconst response =\n  typeof parsed.response === \"string\" && parsed.response.trim()\n    ? parsed.response\n    : null;\n\nreturn {\n  gmail_message_id: email.gmail_message_id,\n  can_respond: canRespond,\n  reason: parsed.reason || null,\n  response\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2432,
+        464
+      ],
+      "id": "9c01858b-fc69-4731-992f-41b85aef8a5d",
+      "name": "Parse Ia reponse"
+    },
+    {
+      "parameters": {
+        "url": "={{ \"https://gmail.googleapis.com/gmail/v1/users/me/threads/\" + $json.gmail_thread_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": " format",
+              "value": "full"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1600,
+        256
+      ],
+      "id": "3db7adb3-f9f9-4ea4-bb75-a05e4ce87bdc",
+      "name": "Charger Thread1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "k8MgH34ncYwI2TFK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "company_documents",
+        "returnAll": true
+      },
+      "name": "Charger Docs",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        512,
+        0
+      ],
+      "id": "e725ac91-1305-4743-8785-5dc2d2d0cde7",
+      "credentials": {
+        "supabaseApi": {
+          "id": "9BKY8Ltlz3VNor2B",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupère TOUS les items en entrée (docs)\nconst docs = $input.all().map(item => item.json);\n\n// Sécurité\nif (!docs.length) {\n  return [\n    {\n      json: {\n        docs: [],\n        docsCount: 0,\n        docsText: \"\",\n      },\n    },\n  ];\n}\n\n// Mise en forme texte (optionnel mais pratique)\nconst docsText = docs\n  .map((doc, i) => {\n    return `[DOCUMENT ${i + 1}]\nTitre : ${doc.title || \"Sans titre\"}\nCatégorie : ${doc.category || \"Non définie\"}\nType : ${doc.type || \"Non défini\"}\n\n${doc.content || \"\"}`.trim();\n  })\n  .join(\"\\n\\n---\\n\\n\");\n\n// 🔴 IMPORTANT : on retourne UN SEUL ITEM\nreturn [\n  {\n    json: {\n      docs,\n      docsCount: docs.length,\n      docsText,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        0
+      ],
+      "id": "32575afe-0db7-4e01-884c-fcccf2b66d96",
+      "name": "Normalize Docs"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupère tous les labels depuis Charger Labels\nconst labels = $items(\"Charger Labels\")\n  .map(item => item.json.name)\n  .filter(Boolean);\n\n// Retourne UN SEUL item\nreturn [\n  {\n    json: {\n      labels,\n      labels_count: labels.length,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "8c9e6752-b218-4610-8b0b-e9960d0be4db",
+      "name": "Normalize Labels"
+    },
+    {
+      "parameters": {
+        "tableId": "emails",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "subject",
+              "fieldValue": "={{ $json.subject }}"
+            },
+            {
+              "fieldId": "body_preview",
+              "fieldValue": "={{ $json.body_preview }}"
+            },
+            {
+              "fieldId": "sender_email",
+              "fieldValue": "={{ $json.sender_email }}"
+            },
+            {
+              "fieldId": "sender_name",
+              "fieldValue": "={{ $json.sender_name }}"
+            },
+            {
+              "fieldId": "gmail_message_id",
+              "fieldValue": "={{ $json.gmail_message_id }}"
+            },
+            {
+              "fieldId": "gmail_thread_id",
+              "fieldValue": "={{ $json.gmail_thread_id }}"
+            },
+            {
+              "fieldId": "received_at",
+              "fieldValue": "={{ $json.received_date }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "=inbox"
+            }
+          ]
+        }
+      },
+      "name": "Stocker BDD1",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        240
+      ],
+      "id": "0b96f9c8-8ed9-4def-94b5-aa754be86f27",
+      "credentials": {
+        "supabaseApi": {
+          "id": "9BKY8Ltlz3VNor2B",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        592,
+        224
+      ],
+      "id": "24cd95ad-ded7-407a-acc9-15ee3f5e2749",
+      "name": "Split Emails"
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Charger Docs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charger Email": {
+      "main": [
+        [
+          {
+            "node": "Parser Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser Email": {
+      "main": [
+        [
+          {
+            "node": "Stocker BDD1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charger Labels": {
+      "main": [
+        [
+          {
+            "node": "Normalize Labels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexte": {
+      "main": [
+        [
+          {
+            "node": "IA Decision",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IA Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA Classification": {
+      "main": [
+        [
+          {
+            "node": "Extract Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Label": {
+      "main": [
+        [
+          {
+            "node": "Update Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Label": {
+      "main": [
+        []
+      ]
+    },
+    "IA Decision": {
+      "main": [
+        [
+          {
+            "node": "Parse Ia reponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF": {
+      "main": [
+        [
+          {
+            "node": "Prep OUI",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prep NON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep OUI": {
+      "main": [
+        [
+          {
+            "node": "Draft OUI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft OUI": {
+      "main": [
+        [
+          {
+            "node": "Update Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Draft": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep NON": {
+      "main": [
+        [
+          {
+            "node": "Draft NON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft NON": {
+      "main": [
+        [
+          {
+            "node": "Update Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Review": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Charger Thread1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Ia reponse": {
+      "main": [
+        [
+          {
+            "node": "IF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charger Thread1": {
+      "main": [
+        [
+          {
+            "node": "Contexte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charger Docs": {
+      "main": [
+        [
+          {
+            "node": "Normalize Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Docs": {
+      "main": [
+        [
+          {
+            "node": "Charger Labels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Labels": {
+      "main": [
+        []
+      ]
+    },
+    "Stocker BDD1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Emails": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Charger Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "79ba0d0d1ab6620fcd4a249230111292928b5540c8c849fdde59e2b5af6ff3de"
+  }
+}
