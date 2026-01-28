@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ComposeEmailDialog } from "@/components/compose-email-dialog";
 import {
   LayoutDashboard,
   Inbox,
@@ -54,6 +56,7 @@ const labelIcons: Record<string, React.ElementType> = {
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const [composeOpen, setComposeOpen] = useState(false);
   
   const { data: stats, isLoading: statsLoading } = useQuery<SidebarStats>({
     queryKey: ["/api/sidebar/stats"],
@@ -64,28 +67,32 @@ export function AppSidebar() {
   });
 
   return (
-    <Sidebar className="border-r border-sidebar-border" data-testid="app-sidebar">
-      <SidebarHeader className="p-4 border-b border-sidebar-border">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-lg">
-            R
+    <>
+      <ComposeEmailDialog open={composeOpen} onOpenChange={setComposeOpen} />
+      
+      <Sidebar className="border-r border-sidebar-border" data-testid="app-sidebar">
+        <SidebarHeader className="p-4 border-b border-sidebar-border">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold text-lg">
+              R
+            </div>
+            <div className="flex-1 min-w-0">
+              <h2 className="text-sm font-semibold text-sidebar-foreground truncate">Le Roi des Affaires</h2>
+              <p className="text-xs text-muted-foreground">Support E-commerce</p>
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-sm font-semibold text-sidebar-foreground truncate">Le Roi des Affaires</h2>
-            <p className="text-xs text-muted-foreground">Support E-commerce</p>
-          </div>
-        </div>
-      </SidebarHeader>
+        </SidebarHeader>
 
-      <div className="p-3">
-        <Button 
-          className="w-full justify-start gap-2"
-          data-testid="button-new-message"
-        >
-          <Plus size={18} />
-          Nouveau message
-        </Button>
-      </div>
+        <div className="p-3">
+          <Button 
+            className="w-full justify-start gap-2"
+            onClick={() => setComposeOpen(true)}
+            data-testid="button-new-message"
+          >
+            <Plus size={18} />
+            Nouveau message
+          </Button>
+        </div>
 
       <SidebarContent>
         <SidebarGroup>
@@ -198,5 +205,6 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+    </>
   );
 }

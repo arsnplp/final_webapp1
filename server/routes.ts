@@ -232,6 +232,35 @@ export async function registerRoutes(
     }
   });
 
+  // Send email via Gmail
+  app.post("/api/gmail/send", async (req, res) => {
+    try {
+      let { to, subject, body } = req.body;
+      
+      if (!to || typeof to !== 'string') {
+        return res.status(400).json({ error: "L'adresse du destinataire est requise" });
+      }
+      
+      // Sanitize inputs - convert to strings and remove CRLF to prevent header injection
+      to = String(to).trim().replace(/[\r\n]/g, '');
+      subject = String(subject || "(Sans objet)").replace(/[\r\n]/g, ' ');
+      body = String(body || "");
+      
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(to)) {
+        return res.status(400).json({ error: "L'adresse email du destinataire est invalide" });
+      }
+      
+      const { sendGmailEmail } = await import('./gmail');
+      const result = await sendGmailEmail(to, subject, body);
+      
+      res.json({ success: true, messageId: result.id });
+    } catch (error: any) {
+      console.error("Gmail send error:", error);
+      res.status(500).json({ error: error.message || "Erreur lors de l'envoi de l'email" });
+    }
+  });
+
   // Load sample demo data
   app.post("/api/demo/load", async (req, res) => {
     try {
