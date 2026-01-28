@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -6,10 +6,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Star, MoreHorizontal, Paperclip } from "lucide-react";
+import { Star, MoreHorizontal, RefreshCw, Loader2, Mail } from "lucide-react";
 import type { Email, Label } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 
 const pageConfig: Record<string, { title: string; filter: (email: Email) => boolean }> = {
   "/inbox": { 
@@ -58,6 +60,62 @@ function EmailListSkeleton() {
         </Card>
       ))}
     </div>
+  );
+}
+
+function EmptyState() {
+  const { toast } = useToast();
+  
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/sync/gmail");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Synchronisation réussie",
+        description: `${data.count} emails synchronisés depuis Gmail`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erreur de synchronisation",
+        description: error.message || "Impossible de synchroniser Gmail",
+        variant: "destructive",
+      });
+    },
+  });
+
+  return (
+    <Card className="border border-border/50 bg-card/80">
+      <CardContent className="p-12 text-center space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 flex items-center justify-center">
+          <Mail size={32} className="text-primary" />
+        </div>
+        <div>
+          <h3 className="text-lg font-semibold text-foreground mb-1">Aucun email</h3>
+          <p className="text-muted-foreground text-sm">
+            Synchronisez vos emails Gmail pour commencer
+          </p>
+        </div>
+        <Button 
+          onClick={() => syncMutation.mutate()}
+          disabled={syncMutation.isPending}
+          data-testid="button-sync-empty"
+        >
+          {syncMutation.isPending ? (
+            <Loader2 size={18} className="animate-spin mr-2" />
+          ) : (
+            <RefreshCw size={18} className="mr-2" />
+          )}
+          Synchroniser Gmail
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -169,11 +227,7 @@ export default function InboxPage() {
       {emailsLoading ? (
         <EmailListSkeleton />
       ) : filteredEmails.length === 0 ? (
-        <Card className="border border-border/50 bg-card/80">
-          <CardContent className="p-8 text-center">
-            <p className="text-muted-foreground">Aucun email dans cette section</p>
-          </CardContent>
-        </Card>
+        <EmptyState />
       ) : (
         <div className="space-y-2">
           {filteredEmails.map(email => (

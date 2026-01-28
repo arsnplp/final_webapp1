@@ -1,7 +1,11 @@
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
   Search,
   LayoutGrid,
@@ -9,13 +13,40 @@ import {
   RefreshCw,
   Bell,
   Command,
+  Loader2,
 } from "lucide-react";
 
 export function Header() {
+  const { toast } = useToast();
+  
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/sync/gmail");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Synchronisation réussie",
+        description: `${data.count} emails synchronisés depuis Gmail`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/emails"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erreur de synchronisation",
+        description: error.message || "Impossible de synchroniser Gmail",
+        variant: "destructive",
+      });
+    },
+  });
+
   return (
     <header className="h-16 border-b border-border flex items-center justify-between gap-4 px-4 bg-card/50 backdrop-blur-sm" data-testid="app-header">
       <div className="flex items-center gap-3 flex-wrap">
-        <SidebarTrigger className="text-muted-foreground hover:text-foreground" data-testid="button-sidebar-toggle" />
+        <SidebarTrigger className="text-muted-foreground" data-testid="button-sidebar-toggle" />
         
         <div className="relative w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -55,9 +86,15 @@ export function Header() {
         <Button 
           variant="ghost" 
           size="icon"
-          data-testid="button-refresh"
+          onClick={() => syncMutation.mutate()}
+          disabled={syncMutation.isPending}
+          data-testid="button-sync-gmail"
         >
-          <RefreshCw size={18} />
+          {syncMutation.isPending ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <RefreshCw size={18} />
+          )}
         </Button>
 
         <Button 
