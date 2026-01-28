@@ -257,6 +257,56 @@ export async function fetchGmailLabels() {
   return response.data.labels || [];
 }
 
+export async function fetchGmailStats() {
+  const gmail = await getGmailClient();
+  
+  // Get label info with counts
+  const labelsToFetch = ['INBOX', 'STARRED', 'DRAFT', 'SENT', 'UNREAD'];
+  const stats: Record<string, number> = {};
+  
+  for (const labelId of labelsToFetch) {
+    try {
+      const labelInfo = await gmail.users.labels.get({
+        userId: 'me',
+        id: labelId,
+      });
+      
+      if (labelId === 'INBOX' || labelId === 'UNREAD') {
+        stats[labelId.toLowerCase()] = labelInfo.data.messagesUnread || 0;
+      } else if (labelId === 'STARRED') {
+        stats.starred = labelInfo.data.messagesTotal || 0;
+      } else if (labelId === 'DRAFT') {
+        stats.drafts = labelInfo.data.messagesTotal || 0;
+      } else if (labelId === 'SENT') {
+        stats.sent = labelInfo.data.messagesTotal || 0;
+      }
+    } catch (e) {
+      stats[labelId.toLowerCase()] = 0;
+    }
+  }
+  
+  // Get archived count (emails not in inbox, trash, spam, draft)
+  try {
+    const archivedResponse = await gmail.users.messages.list({
+      userId: 'me',
+      q: '-in:inbox -in:trash -in:spam -in:draft',
+      maxResults: 1,
+    });
+    stats.archived = archivedResponse.data.resultSizeEstimate || 0;
+  } catch {
+    stats.archived = 0;
+  }
+  
+  return {
+    inbox: stats.inbox || stats.unread || 0,
+    starred: stats.starred || 0,
+    drafts: stats.drafts || 0,
+    sent: stats.sent || 0,
+    archived: stats.archived || 0,
+    needsReview: 0, // This comes from local database
+  };
+}
+
 export async function sendGmailEmail(to: string, subject: string, body: string) {
   const gmail = await getGmailClient();
   

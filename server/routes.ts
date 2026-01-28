@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, checkGmailConnection } from "./gmail";
+import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, fetchGmailStats, checkGmailConnection } from "./gmail";
 import { getAuthUrl, exchangeCodeForTokens, isGoogleConnected, disconnectGoogle, getOAuthConfig, getRedirectUri } from "./oauth";
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -479,8 +479,18 @@ export async function registerRoutes(
 
   app.get("/api/sidebar/stats", async (req, res) => {
     try {
-      const stats = await storage.getSidebarStats();
-      res.json(stats);
+      // Try to get real Gmail stats first
+      try {
+        const gmailStats = await fetchGmailStats();
+        // Get needs_review count from local database
+        const localStats = await storage.getSidebarStats();
+        gmailStats.needsReview = localStats.needsReview;
+        res.json(gmailStats);
+      } catch (gmailError) {
+        // Fall back to local database stats if Gmail is not connected
+        const stats = await storage.getSidebarStats();
+        res.json(stats);
+      }
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch sidebar stats" });
     }
