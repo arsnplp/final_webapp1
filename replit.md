@@ -6,10 +6,13 @@ This is an email management and automation dashboard application built with Reac
 
 ## Recent Changes (January 2026)
 
+- **Settings Page**: Added /settings page with Integrations and Documents tabs
+- **Document Management**: Full CRUD for company documents (FAQ, policies, templates, guides)
+- **Integration Status**: View Gmail and Supabase connection status with test buttons
 - **Schema Update**: Database schema now matches exact Supabase structure
 - **New Email Fields**: bodyPreview, isRead, isStarred, gmailLabels (jsonb), aiConfidence, aiCanRespond, aiReason
 - **Status-based Filtering**: Emails filtered by status field (inbox/needs_review/draft/sent/archived)
-- **New Routes**: /starred, /needs-review, /archived pages added
+- **New Routes**: /starred, /needs-review, /archived, /settings pages added
 - **Gmail Integration**: Connected Gmail API via Replit connector for email synchronization
 - **Demo Data Loading**: Added ability to load sample demo data for testing (6 emails, 5 labels)
 
