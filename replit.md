@@ -69,10 +69,21 @@ Key API endpoints:
 
 The application connects to Gmail using the Replit connector (googleapis package).
 
+**Architecture**:
+- Inbox, Starred, Drafts, Archived: Read directly from Gmail API (no storage)
+- "À traiter" (needs_review): Stored in database for workflow processing
+- The app does NOT store all emails - only those being processed by the AI workflow
+
+**API Endpoints**:
+- GET /api/gmail/inbox - Direct read from Gmail inbox
+- GET /api/gmail/starred - Direct read starred emails
+- GET /api/gmail/drafts - Direct read drafts
+- GET /api/gmail/archived - Direct read archived emails
+
 **Current Limitations**: 
 - The Gmail integration has limited scopes for add-ons only
 - `gmail.readonly` scope is required but not currently available
-- Use "Charger la démo" button to load sample data for testing
+- Reconnect Gmail with full permissions to enable inbox reading
 
 **Available Gmail Permissions**:
 - gmail.send - Send emails
