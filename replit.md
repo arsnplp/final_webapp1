@@ -91,15 +91,48 @@ Key API endpoints:
 - `POST /api/ai/boost-message` - AI-powered message improvement (Anthropic Claude)
 
 ### Data Storage
-- **Database**: PostgreSQL (configured via DATABASE_URL environment variable)
-- **Schema Location**: `shared/schema.ts` - contains Drizzle table definitions
+- **Database**: Supabase PostgreSQL (configured via Settings UI, stored in `.app-config.json`)
+- **Schema Location**: `shared/schema.ts` - contains Drizzle table definitions (for reference)
 - **Gmail Integration**: `server/gmail.ts` - Gmail API client and sync functions
-- **Storage Layer**: `server/storage.ts` - DatabaseStorage class with all CRUD operations
+- **Configuration**: `server/local-config.ts` - Local config file management for credentials
 
 ### Build System
 - **Client Build**: Vite produces static assets to `dist/public`
 - **Server Build**: esbuild bundles server code to `dist/index.cjs`
-- **Database Migrations**: `npm run db:push` uses drizzle-kit to push schema changes
+
+### Required Supabase Tables
+The following tables must exist in your Supabase database:
+- `emails` - Email data from Gmail workflow
+- `labels` - Email categorization labels
+- `company_documents` - Company knowledge base documents
+- `oauth_tokens` - Gmail OAuth tokens (optional, for Gmail integration)
+- `app_settings` - Application settings and period management (optional)
+
+**SQL to create oauth_tokens table (if using Gmail integration):**
+```sql
+CREATE TABLE oauth_tokens (
+  id VARCHAR PRIMARY KEY,
+  provider VARCHAR NOT NULL DEFAULT 'google',
+  email VARCHAR NOT NULL,
+  access_token TEXT NOT NULL,
+  refresh_token TEXT,
+  token_type VARCHAR DEFAULT 'Bearer',
+  expires_at TIMESTAMP,
+  scope TEXT,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+**SQL to create app_settings table (optional, for period management):**
+```sql
+CREATE TABLE app_settings (
+  key VARCHAR PRIMARY KEY,
+  value JSONB NOT NULL,
+  description TEXT,
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+```
 
 ## Gmail Integration
 
@@ -146,7 +179,7 @@ The application connects to Gmail using a portable Google OAuth system.
 ## External Dependencies
 
 ### Database
-- **PostgreSQL**: Primary database, connection via `DATABASE_URL` environment variable
+- **Supabase PostgreSQL**: Cloud database, configured via Settings UI (stored in `.app-config.json`)
 
 ### UI Libraries
 - **Radix UI**: Accessible component primitives (dialog, dropdown, tabs, etc.)

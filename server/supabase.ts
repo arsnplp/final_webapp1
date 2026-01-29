@@ -899,6 +899,10 @@ export async function getSupabaseOAuthToken(provider: string = "google"): Promis
       scope: token.scope,
     };
   } catch (error: any) {
+    // Silently handle missing table errors - oauth_tokens table may not exist yet
+    if (error.message?.includes('relation "oauth_tokens" does not exist')) {
+      return null;
+    }
     console.error("Supabase OAuth token fetch error:", error.message);
     return null;
   }
@@ -948,6 +952,10 @@ export async function saveSupabaseOAuthToken(data: {
     
     return true;
   } catch (error: any) {
+    // Provide helpful error for missing table
+    if (error.message?.includes('relation "oauth_tokens" does not exist')) {
+      throw new Error('oauth_tokens table does not exist in Supabase. Please create it first.');
+    }
     console.error("Supabase OAuth token save error:", error.message);
     return false;
   }
@@ -960,6 +968,10 @@ export async function deleteSupabaseOAuthToken(provider: string = "google"): Pro
       .where(eq(supabaseSchema.oauthTokens.provider, provider));
     return true;
   } catch (error: any) {
+    // Silently handle missing table errors
+    if (error.message?.includes('relation "oauth_tokens" does not exist')) {
+      return true; // Nothing to delete
+    }
     console.error("Supabase OAuth token delete error:", error.message);
     return false;
   }
@@ -986,6 +998,10 @@ export async function updateSupabaseOAuthToken(provider: string, data: {
     
     return true;
   } catch (error: any) {
+    // Silently handle missing table errors
+    if (error.message?.includes('relation "oauth_tokens" does not exist')) {
+      return false;
+    }
     console.error("Supabase OAuth token update error:", error.message);
     return false;
   }
