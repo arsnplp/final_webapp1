@@ -43,6 +43,7 @@ const supabaseSchema = {
 
 let supabasePool: pg.Pool | null = null;
 let supabaseDb: ReturnType<typeof drizzle> | null = null;
+let lastConnectionString: string | null = null;
 
 function parseSupabaseUrl(url: string) {
   // Parse: postgresql://user:password@host:port/database
@@ -60,12 +61,22 @@ function parseSupabaseUrl(url: string) {
 }
 
 function getSupabaseConnection() {
-  if (!supabaseDb) {
-    const connectionString = process.env.SUPABASE_DATABASE_URL;
-    if (!connectionString) {
-      throw new Error("SUPABASE_DATABASE_URL not configured");
+  const connectionString = process.env.SUPABASE_DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("SUPABASE_DATABASE_URL not configured");
+  }
+  
+  // Reset connection if URL changed
+  if (lastConnectionString !== connectionString) {
+    if (supabasePool) {
+      supabasePool.end().catch(() => {});
     }
-    
+    supabaseDb = null;
+    supabasePool = null;
+    lastConnectionString = connectionString;
+  }
+  
+  if (!supabaseDb) {
     // Parse URL manually to handle special characters in username/password
     const config = parseSupabaseUrl(connectionString);
     
