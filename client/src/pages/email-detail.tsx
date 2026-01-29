@@ -213,7 +213,9 @@ export default function EmailDetailPage() {
     onSuccess: (data: any) => {
       setCurrentDraftId(data.id);
       toast({ title: "Brouillon enregistré" });
+      // Invalidate drafts and sidebar for instant refresh
       queryClient.invalidateQueries({ queryKey: ["/api/gmail/drafts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
     },
     onError: () => {
       toast({ title: "Erreur", description: "Impossible de sauvegarder le brouillon", variant: "destructive" });
@@ -236,8 +238,15 @@ export default function EmailDetailPage() {
       setReplyBody("");
       setShowReplyForm(false);
       setCurrentDraftId(null);
+      // Invalidate all related queries for instant refresh
       queryClient.invalidateQueries({ queryKey: ["/api/gmail/thread", threadId || messageId] });
       queryClient.invalidateQueries({ queryKey: ["/api/gmail/drafts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/gmail/inbox"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/gmail/sent"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/supabase/needs-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
     },
     onError: () => {
       toast({ title: "Erreur", description: "Impossible d'envoyer l'email", variant: "destructive" });

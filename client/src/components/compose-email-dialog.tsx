@@ -45,8 +45,12 @@ export function ComposeEmailDialog({ open, onOpenChange }: ComposeEmailDialogPro
       });
       resetForm();
       onOpenChange(false);
+      // Invalidate all related queries for instant refresh
       queryClient.invalidateQueries({ queryKey: ["/api/gmail/sent"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/gmail/inbox"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
     },
     onError: (error: Error) => {
       toast({
