@@ -14,7 +14,10 @@ This is an email management and automation dashboard application built with Reac
 - **Label Creation Dialog**: Added dialog in sidebar to create labels with name, description (required), and color picker
 - **Label Display on Gmail Emails**: Emails from Gmail inbox now display labels if they've been processed and labeled in Supabase workflow
 - **Label Filtering**: Dropdown filter in inbox to show only emails with specific labels (appears when processed emails exist)
-- **Email-Label Mappings API**: New endpoint `/api/email-label-mappings` returns gmailMessageId -> label info from Supabase
+- **Email-Label Mappings API**: New endpoint `/api/email-label-mappings` returns gmailMessageId -> label info from Supabase (supports both `labelId` field and `gmailLabels` string field for workflow compatibility)
+- **Label Email Counts API**: New endpoint `/api/labels/email-counts` returns dynamic email counts per label from Supabase
+- **Label Pages**: `/label/:id` route shows only emails with the specified label, with page title showing label name and color indicator
+- **Sidebar Label Counts**: Each label in sidebar displays dynamic email count fetched from Supabase
 - **Supabase Schema Sync**: Updated schema to match actual Supabase table structure (no body column, correct field types)
 - **Boost IA**: Added AI-powered message improvement button using Anthropic Claude API (professional tone, grammar correction)
 - **Compose Email**: Added "Nouveau message" button functionality with compose dialog and Gmail send API
