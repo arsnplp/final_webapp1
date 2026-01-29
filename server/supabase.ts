@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { eq, desc, isNotNull, gte, and, sql } from "drizzle-orm";
 import { pgTable, varchar, text, timestamp, boolean, jsonb, integer, real } from "drizzle-orm/pg-core";
+import * as localConfig from "./local-config";
 
 const { Pool } = pg;
 
@@ -55,30 +56,47 @@ const supabaseSchema = {
     createdAt: timestamp("created_at").defaultNow(),
     updatedAt: timestamp("updated_at").defaultNow(),
   }),
+  oauthTokens: pgTable("oauth_tokens", {
+    id: varchar("id").primaryKey(),
+    provider: varchar("provider").notNull().default("google"),
+    email: varchar("email").notNull(),
+    accessToken: text("access_token").notNull(),
+    refreshToken: text("refresh_token"),
+    tokenType: varchar("token_type").default("Bearer"),
+    expiresAt: timestamp("expires_at"),
+    scope: text("scope"),
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  }),
+  appSettings: pgTable("app_settings", {
+    key: varchar("key").primaryKey(),
+    value: jsonb("value").notNull(),
+    description: text("description"),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  }),
 };
 
 let supabasePool: pg.Pool | null = null;
 let supabaseDb: ReturnType<typeof drizzle> | null = null;
 let lastConnectionString: string | null = null;
 
-// Stored URL from app_settings (set by UI)
-let storedSupabaseUrl: string | null = null;
-
 export function setStoredSupabaseUrl(url: string | null) {
-  if (storedSupabaseUrl !== url) {
-    storedSupabaseUrl = url;
-    // Force reconnection with new URL
-    if (supabasePool) {
-      supabasePool.end().catch(() => {});
-    }
-    supabaseDb = null;
-    supabasePool = null;
-    lastConnectionString = null;
+  if (url) {
+    localConfig.setSupabaseUrl(url);
+  } else {
+    localConfig.deleteSupabaseUrl();
   }
+  // Force reconnection with new URL
+  if (supabasePool) {
+    supabasePool.end().catch(() => {});
+  }
+  supabaseDb = null;
+  supabasePool = null;
+  lastConnectionString = null;
 }
 
 export function getStoredSupabaseUrl(): string | null {
-  return storedSupabaseUrl;
+  return localConfig.getSupabaseUrl();
 }
 
 function parseSupabaseUrl(url: string) {
@@ -117,8 +135,8 @@ function parseSupabaseUrl(url: string) {
 }
 
 function getSupabaseConnection() {
-  // Priority: 1. Stored URL from UI, 2. Environment variable
-  const connectionString = storedSupabaseUrl || process.env.SUPABASE_DATABASE_URL;
+  // Priority: 1. Local config file, 2. Environment variable
+  const connectionString = localConfig.getSupabaseUrl();
   if (!connectionString) {
     throw new Error("SUPABASE_DATABASE_URL not configured");
   }
@@ -150,6 +168,11 @@ function getSupabaseConnection() {
     supabaseDb = drizzle(supabasePool);
   }
   return supabaseDb;
+}
+
+// Check if Supabase is configured
+export function isSupabaseConfigured(): boolean {
+  return !!localConfig.getSupabaseUrl();
 }
 
 // Test connection with a specific URL (used during configuration)
@@ -843,5 +866,183 @@ export async function cleanupOldEmails(): Promise<{ deleted: number; error?: str
   } catch (error: any) {
     console.error("Supabase cleanup error:", error.message);
     return { deleted: 0, error: error.message };
+  }
+}
+
+// OAuth Token Management in Supabase
+export async function getSupabaseOAuthToken(provider: string = "google"): Promise<{
+  id: string;
+  provider: string;
+  email: string;
+  accessToken: string;
+  refreshToken: string | null;
+  expiresAt: Date | null;
+  scope: string | null;
+} | null> {
+  try {
+    const db = getSupabaseConnection();
+    const tokens = await db.select()
+      .from(supabaseSchema.oauthTokens)
+      .where(eq(supabaseSchema.oauthTokens.provider, provider))
+      .limit(1);
+    
+    if (tokens.length === 0) return null;
+    
+    const token = tokens[0];
+    return {
+      id: token.id,
+      provider: token.provider || "google",
+      email: token.email,
+      accessToken: token.accessToken,
+      refreshToken: token.refreshToken,
+      expiresAt: token.expiresAt,
+      scope: token.scope,
+    };
+  } catch (error: any) {
+    console.error("Supabase OAuth token fetch error:", error.message);
+    return null;
+  }
+}
+
+export async function saveSupabaseOAuthToken(data: {
+  provider: string;
+  email: string;
+  accessToken: string;
+  refreshToken?: string | null;
+  expiresAt?: Date | null;
+  scope?: string | null;
+}): Promise<boolean> {
+  try {
+    const db = getSupabaseConnection();
+    
+    // Check if token already exists for this provider
+    const existing = await db.select({ id: supabaseSchema.oauthTokens.id })
+      .from(supabaseSchema.oauthTokens)
+      .where(eq(supabaseSchema.oauthTokens.provider, data.provider))
+      .limit(1);
+    
+    const tokenId = existing.length > 0 ? existing[0].id : crypto.randomUUID();
+    
+    await db.insert(supabaseSchema.oauthTokens)
+      .values({
+        id: tokenId,
+        provider: data.provider,
+        email: data.email,
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken || null,
+        expiresAt: data.expiresAt || null,
+        scope: data.scope || null,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: supabaseSchema.oauthTokens.id,
+        set: {
+          email: data.email,
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken || null,
+          expiresAt: data.expiresAt || null,
+          scope: data.scope || null,
+          updatedAt: new Date(),
+        },
+      });
+    
+    return true;
+  } catch (error: any) {
+    console.error("Supabase OAuth token save error:", error.message);
+    return false;
+  }
+}
+
+export async function deleteSupabaseOAuthToken(provider: string = "google"): Promise<boolean> {
+  try {
+    const db = getSupabaseConnection();
+    await db.delete(supabaseSchema.oauthTokens)
+      .where(eq(supabaseSchema.oauthTokens.provider, provider));
+    return true;
+  } catch (error: any) {
+    console.error("Supabase OAuth token delete error:", error.message);
+    return false;
+  }
+}
+
+export async function updateSupabaseOAuthToken(provider: string, data: {
+  accessToken?: string;
+  refreshToken?: string | null;
+  expiresAt?: Date | null;
+  scope?: string | null;
+}): Promise<boolean> {
+  try {
+    const db = getSupabaseConnection();
+    
+    const updateData: any = { updatedAt: new Date() };
+    if (data.accessToken !== undefined) updateData.accessToken = data.accessToken;
+    if (data.refreshToken !== undefined) updateData.refreshToken = data.refreshToken;
+    if (data.expiresAt !== undefined) updateData.expiresAt = data.expiresAt;
+    if (data.scope !== undefined) updateData.scope = data.scope;
+    
+    await db.update(supabaseSchema.oauthTokens)
+      .set(updateData)
+      .where(eq(supabaseSchema.oauthTokens.provider, provider));
+    
+    return true;
+  } catch (error: any) {
+    console.error("Supabase OAuth token update error:", error.message);
+    return false;
+  }
+}
+
+// App Settings Management in Supabase
+export async function getSupabaseSetting(key: string): Promise<any> {
+  try {
+    const db = getSupabaseConnection();
+    const settings = await db.select()
+      .from(supabaseSchema.appSettings)
+      .where(eq(supabaseSchema.appSettings.key, key))
+      .limit(1);
+    
+    if (settings.length === 0) return null;
+    return settings[0].value;
+  } catch (error: any) {
+    console.error("Supabase setting fetch error:", error.message);
+    return null;
+  }
+}
+
+export async function setSupabaseSetting(key: string, value: any, description?: string): Promise<boolean> {
+  try {
+    const db = getSupabaseConnection();
+    
+    await db.insert(supabaseSchema.appSettings)
+      .values({
+        key,
+        value,
+        description: description || null,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: supabaseSchema.appSettings.key,
+        set: {
+          value,
+          description: description || null,
+          updatedAt: new Date(),
+        },
+      });
+    
+    return true;
+  } catch (error: any) {
+    console.error("Supabase setting save error:", error.message);
+    return false;
+  }
+}
+
+export async function deleteSupabaseSetting(key: string): Promise<boolean> {
+  try {
+    const db = getSupabaseConnection();
+    await db.delete(supabaseSchema.appSettings)
+      .where(eq(supabaseSchema.appSettings.key, key));
+    return true;
+  } catch (error: any) {
+    console.error("Supabase setting delete error:", error.message);
+    return false;
   }
 }

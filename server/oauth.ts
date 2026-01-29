@@ -1,5 +1,12 @@
 import { google } from 'googleapis';
-import { storage } from './storage';
+import * as localConfig from './local-config';
+import { 
+  getSupabaseOAuthToken, 
+  saveSupabaseOAuthToken, 
+  deleteSupabaseOAuthToken,
+  isSupabaseConfigured,
+  updateSupabaseOAuthToken
+} from './supabase';
 
 const SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
@@ -9,28 +16,9 @@ const SCOPES = [
   'https://www.googleapis.com/auth/userinfo.email',
 ];
 
-function cleanJsonbValue(value: any): string | undefined {
-  if (!value) return undefined;
-  
-  let str = typeof value === 'string' ? value : String(value);
-  
-  // Remove surrounding quotes if present (from JSONB encoding)
-  while (str.startsWith('"') && str.endsWith('"') && str.length > 1) {
-    str = str.slice(1, -1);
-  }
-  
-  // Unescape any escaped characters
-  str = str.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-  
-  return str.trim() || undefined;
-}
-
 export async function getOAuthConfig() {
-  const clientIdSetting = await storage.getSetting('google_client_id');
-  const clientSecretSetting = await storage.getSetting('google_client_secret');
-  
-  const clientId = cleanJsonbValue(clientIdSetting?.value) || process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = cleanJsonbValue(clientSecretSetting?.value) || process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = localConfig.getGoogleClientId();
+  const clientSecret = localConfig.getGoogleClientSecret();
   
   return { clientId, clientSecret };
 }
@@ -74,12 +62,11 @@ export async function exchangeCodeForTokens(req: any, code: string) {
   
   const expiresAt = tokens.expiry_date ? new Date(tokens.expiry_date) : null;
   
-  await storage.saveOAuthToken({
+  await saveSupabaseOAuthToken({
     provider: 'google',
     email: userInfo.data.email || 'unknown',
     accessToken: tokens.access_token!,
     refreshToken: tokens.refresh_token || null,
-    tokenType: tokens.token_type || 'Bearer',
     expiresAt,
     scope: tokens.scope || SCOPES.join(' '),
   });
@@ -91,7 +78,11 @@ export async function exchangeCodeForTokens(req: any, code: string) {
 }
 
 export async function getValidAccessToken(): Promise<string | null> {
-  const token = await storage.getOAuthToken('google');
+  if (!isSupabaseConfigured()) {
+    return null;
+  }
+  
+  const token = await getSupabaseOAuthToken('google');
   
   if (!token) {
     return null;
@@ -124,7 +115,7 @@ export async function getValidAccessToken(): Promise<string | null> {
     
     const newExpiresAt = credentials.expiry_date ? new Date(credentials.expiry_date) : null;
     
-    await storage.updateOAuthToken('google', {
+    await updateSupabaseOAuthToken('google', {
       accessToken: credentials.access_token!,
       expiresAt: newExpiresAt,
     });
@@ -171,7 +162,11 @@ export async function isGoogleConnected(): Promise<{
   missingScopes?: string[];
   needsReauth?: boolean;
 }> {
-  const token = await storage.getOAuthToken('google');
+  if (!isSupabaseConfigured()) {
+    return { connected: false };
+  }
+  
+  const token = await getSupabaseOAuthToken('google');
   
   if (!token) {
     return { connected: false };
@@ -216,5 +211,5 @@ export async function isGoogleConnected(): Promise<{
 }
 
 export async function disconnectGoogle(): Promise<boolean> {
-  return await storage.deleteOAuthToken('google');
+  return await deleteSupabaseOAuthToken('google');
 }

@@ -4,24 +4,52 @@
 
 This is an email management and automation dashboard application built with React and Express for "Le Roi des Affaires" e-commerce support team. The application provides a Gmail-like interface for managing emails, with features including inbox management, email categorization with labels, favorites, drafts, spam filtering, and an analytics dashboard with KPIs and charts. The UI is in French for the French-speaking target audience.
 
+## Zero-Config Installation (January 2026)
+
+**The application requires NO local database and NO environment variables to configure.** Everything is configured via the Settings UI.
+
+### Quick Start
+1. Clone the repository
+2. Run `npm install`
+3. Run `npm run dev`
+4. Go to Settings → Intégrations
+5. Configure Supabase URL (required) - Copy your Supabase PostgreSQL connection string
+6. Configure OpenAI API Key (optional) - For AI message improvement feature
+7. Configure Gmail OAuth (optional) - For Gmail integration
+
+### Configuration Details
+
+**Supabase Database (Required)**
+- Go to Settings → Intégrations → Supabase
+- Paste your Supabase PostgreSQL connection string
+- Format: `postgresql://user:password@host:port/database?sslmode=require`
+- The connection is tested before saving
+
+**OpenAI API Key (Optional)**
+- Go to Settings → Intégrations → OpenAI  
+- Paste your API key (starts with `sk-`)
+- Enables the "Boost IA" feature for message improvement
+
+**Gmail Integration (Optional, requires Google Cloud project)**
+1. Create a project in Google Cloud Console
+2. Enable Gmail API
+3. Create OAuth 2.0 credentials (Web application)
+4. Copy the callback URL from Settings → Intégrations → Gmail
+5. Add callback URL as authorized redirect URI in Google Cloud
+6. Enter Client ID and Client Secret in Settings
+7. Click "Connecter mon Gmail" to authorize
+
+### Local Config File
+All credentials are stored in `.app-config.json` (gitignored for security). This file is automatically created when you configure integrations.
+
 ## Recent Changes (January 2026)
 
-- **Supabase Data Storage**: All labels and documents are now stored in Supabase (not local database)
-- **Label Creation with Description**: Creating a label now requires a mandatory description field (helps AI categorization)
-- **Document Creation with Description**: Creating a document requires both title and content/description
-- **Label CRUD in Supabase**: Full create/update/delete operations for labels via Supabase
-- **Document CRUD in Supabase**: Full create/update/delete operations for documents via Supabase
-- **Label Creation Dialog**: Added dialog in sidebar to create labels with name, description (required), and color picker
-- **Label Display on Gmail Emails**: Emails from Gmail inbox now display labels if they've been processed and labeled in Supabase workflow
-- **Label Filtering**: Dropdown filter in inbox to show only emails with specific labels (appears when processed emails exist)
-- **Email-Label Mappings API**: New endpoint `/api/email-label-mappings` returns gmailMessageId -> label info from Supabase (supports both `labelId` field and `gmailLabels` string field for workflow compatibility)
-- **Label Email Counts API**: New endpoint `/api/labels/email-counts` returns dynamic email counts per label from Supabase
-- **Label Pages**: `/label/:id` route shows only emails with the specified label, with page title showing label name and color indicator
-- **Sidebar Label Counts**: Each label in sidebar displays dynamic email count fetched from Supabase
-- **Supabase Schema Sync**: Updated schema to match actual Supabase table structure (no body column, correct field types)
-- **Boost IA**: AI-powered message improvement using OpenAI (configurable via Settings → Integrations)
-- **Compose Email**: Added "Nouveau message" button functionality with compose dialog and Gmail send API
-- **Gmail Integration**: Connected Gmail API via Replit connector for email synchronization
+- **Zero-Config Installation**: Removed dependency on local PostgreSQL database. All configuration via Settings UI.
+- **Portable OAuth**: Gmail OAuth works on any platform (Replit, Vercel, local)
+- **Supabase Data Storage**: All labels, documents, OAuth tokens, and settings stored in Supabase
+- **Label Creation with Description**: Creating a label requires a mandatory description field
+- **Boost IA**: AI-powered message improvement using OpenAI
+- **Compose Email**: Full email composition with Gmail send API
 
 ## User Preferences
 

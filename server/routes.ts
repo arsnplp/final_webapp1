@@ -10,6 +10,7 @@ import {
   testSupabaseConnection,
   testSupabaseConnectionWithUrl,
   setStoredSupabaseUrl,
+  getStoredSupabaseUrl,
   getEmailLabelMappings,
   getLabelEmailCounts,
   createSupabaseLabel,
@@ -21,19 +22,28 @@ import {
   deleteSupabaseDocument,
   getSupabaseDashboardStats,
   getSupabaseWeeklyVolume,
-  getSupabaseCategoryDistribution
+  getSupabaseCategoryDistribution,
+  isSupabaseConfigured,
+  getSupabaseSetting,
+  setSupabaseSetting
 } from "./supabase";
+import * as localConfig from "./local-config";
 import OpenAI from "openai";
 
-// Dashboard period management
+// Dashboard period management (uses Supabase if connected, else returns current date)
 const PERIOD_DAYS = 30;
 const PERIOD_SETTING_KEY = "dashboard_period_start";
 
 async function getDashboardPeriodStart(): Promise<Date> {
   try {
-    const setting = await storage.getSetting(PERIOD_SETTING_KEY);
-    if (setting && setting.value) {
-      const valueStr = typeof setting.value === 'string' ? setting.value : String(setting.value);
+    // Only use Supabase if configured
+    if (!isSupabaseConfigured()) {
+      return new Date();
+    }
+    
+    const value = await getSupabaseSetting(PERIOD_SETTING_KEY);
+    if (value) {
+      const valueStr = typeof value === 'string' ? value : String(value);
       const periodStart = new Date(valueStr);
       const now = new Date();
       const daysSincePeriodStart = Math.floor((now.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24));
@@ -41,7 +51,7 @@ async function getDashboardPeriodStart(): Promise<Date> {
       // Auto-reset if period exceeded 30 days
       if (daysSincePeriodStart >= PERIOD_DAYS) {
         const newPeriodStart = new Date();
-        await storage.setSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
+        await setSupabaseSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
         return newPeriodStart;
       }
       return periodStart;
@@ -49,7 +59,7 @@ async function getDashboardPeriodStart(): Promise<Date> {
     
     // Initialize period if not set
     const newPeriodStart = new Date();
-    await storage.setSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
+    await setSupabaseSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
     return newPeriodStart;
   } catch (error) {
     // Return current date as fallback
@@ -59,33 +69,18 @@ async function getDashboardPeriodStart(): Promise<Date> {
 
 async function resetDashboardPeriod(): Promise<Date> {
   const newPeriodStart = new Date();
-  await storage.setSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
+  if (isSupabaseConfigured()) {
+    await setSupabaseSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
+  }
   return newPeriodStart;
 }
 
-// Settings keys for stored configurations
-const SUPABASE_URL_SETTING_KEY = "supabase_database_url";
-
-// Initialize stored Supabase URL from app_settings
-async function initializeStoredSupabaseUrl() {
-  try {
-    const setting = await storage.getSetting(SUPABASE_URL_SETTING_KEY);
-    if (setting?.value && typeof setting.value === 'string' && setting.value.length > 0) {
-      setStoredSupabaseUrl(setting.value);
-      console.log("Supabase URL loaded from database settings");
-    }
-  } catch (error) {
-    console.log("No stored Supabase URL found, will use env var if available");
-  }
-}
+// No initialization needed - Supabase URL is loaded from local config file automatically
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  
-  // Initialize stored Supabase URL on startup
-  await initializeStoredSupabaseUrl();
   
   // OAuth routes
   app.get("/api/auth/google", async (req, res) => {
@@ -203,7 +198,8 @@ export async function registerRoutes(
           });
         }
         
-        await storage.setSetting('google_client_id', clientId, 'Google OAuth Client ID');
+        // Save to local config file
+        localConfig.setGoogleClientId(clientId);
       }
       
       if (clientSecret) {
@@ -222,7 +218,8 @@ export async function registerRoutes(
           });
         }
         
-        await storage.setSetting('google_client_secret', clientSecret, 'Google OAuth Client Secret');
+        // Save to local config file
+        localConfig.setGoogleClientSecret(clientSecret);
       }
       
       res.json({ success: true });
@@ -921,19 +918,19 @@ export async function registerRoutes(
     }
   });
 
-  // Supabase URL management (uses SUPABASE_URL_SETTING_KEY defined at top)
+  // Supabase URL management (uses local config file for zero-database-dependency)
   
   app.get("/api/supabase/config", async (req, res) => {
     try {
-      const setting = await storage.getSetting(SUPABASE_URL_SETTING_KEY);
-      const hasStoredUrl = !!(setting?.value && typeof setting.value === 'string' && setting.value.length > 0);
+      const storedUrl = getStoredSupabaseUrl();
+      const hasStoredUrl = !!storedUrl;
       const hasEnvUrl = !!process.env.SUPABASE_DATABASE_URL;
       
       res.json({
         configured: hasStoredUrl || hasEnvUrl,
         hasStoredUrl,
         hasEnvUrl,
-        source: hasStoredUrl ? "database" : hasEnvUrl ? "environment" : "none"
+        source: hasStoredUrl ? "file" : hasEnvUrl ? "environment" : "none"
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to get Supabase config" });
@@ -965,10 +962,7 @@ export async function registerRoutes(
         });
       }
       
-      // Save the URL to database
-      await storage.setSetting(SUPABASE_URL_SETTING_KEY, databaseUrl.trim(), "Supabase Database URL");
-      
-      // Update in-memory URL for immediate use
+      // Save the URL to local config file (no database needed)
       setStoredSupabaseUrl(databaseUrl.trim());
       
       res.json({ success: true, message: "URL Supabase sauvegardée et connexion réussie" });
@@ -980,7 +974,6 @@ export async function registerRoutes(
   
   app.delete("/api/supabase/config", async (req, res) => {
     try {
-      await storage.setSetting(SUPABASE_URL_SETTING_KEY, "", "Supabase Database URL");
       setStoredSupabaseUrl(null);
       res.json({ success: true, message: "URL Supabase supprimée" });
     } catch (error) {
@@ -988,20 +981,19 @@ export async function registerRoutes(
     }
   });
 
-  // OpenAI API Key management
-  const OPENAI_API_KEY_SETTING = "openai_api_key";
+  // OpenAI API Key management (uses local config file)
   
   app.get("/api/openai/config", async (req, res) => {
     try {
-      const setting = await storage.getSetting(OPENAI_API_KEY_SETTING);
-      const hasStoredKey = !!setting?.value;
+      const storedKey = localConfig.getOpenAIApiKey();
+      const hasStoredKey = !!storedKey && !storedKey.includes('env.');
       const hasEnvKey = !!(process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY);
       
       res.json({
-        configured: hasStoredKey || hasEnvKey,
+        configured: !!storedKey || hasEnvKey,
         hasStoredKey,
         hasEnvKey,
-        source: hasStoredKey ? "database" : hasEnvKey ? "environment" : "none"
+        source: hasStoredKey ? "file" : hasEnvKey ? "environment" : "none"
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to get OpenAI config" });
@@ -1033,8 +1025,8 @@ export async function registerRoutes(
         });
       }
       
-      // Save the key
-      await storage.setSetting(OPENAI_API_KEY_SETTING, apiKey.trim(), "OpenAI API Key for Boost IA");
+      // Save the key to local config file
+      localConfig.setOpenAIApiKey(apiKey.trim());
       
       res.json({ success: true, message: "Clé API sauvegardée" });
     } catch (error: any) {
@@ -1045,15 +1037,14 @@ export async function registerRoutes(
   
   app.delete("/api/openai/config", async (req, res) => {
     try {
-      // Set empty value to effectively "delete" the key
-      await storage.setSetting(OPENAI_API_KEY_SETTING, "", "OpenAI API Key for Boost IA");
+      localConfig.deleteOpenAIApiKey();
       res.json({ success: true, message: "Clé API supprimée" });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete OpenAI config" });
     }
   });
 
-  // AI text improvement route (uses stored key, Replit AI Integrations, or env var)
+  // AI text improvement route (uses local config, Replit AI Integrations, or env var)
   app.post("/api/ai/boost-message", async (req, res) => {
     try {
       const { message } = req.body;
@@ -1062,14 +1053,14 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Le message est requis" });
       }
       
-      // Priority: 1. Stored key, 2. Replit AI Integrations, 3. OPENAI_API_KEY env var
+      // Priority: 1. Local config key, 2. Replit AI Integrations, 3. OPENAI_API_KEY env var
       let apiKey = "";
       let baseURL: string | undefined = undefined;
       
-      // Check for stored key first
-      const storedKeySetting = await storage.getSetting(OPENAI_API_KEY_SETTING);
-      if (storedKeySetting?.value && typeof storedKeySetting.value === 'string') {
-        apiKey = storedKeySetting.value;
+      // Check for stored key first (from local config)
+      const storedKey = localConfig.getOpenAIApiKey();
+      if (storedKey && !storedKey.includes('env.')) {
+        apiKey = storedKey;
       } else if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
         // Replit AI Integrations
         apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
