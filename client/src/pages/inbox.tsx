@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -6,7 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Star, MoreHorizontal, Mail, AlertCircle, RefreshCw } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Star, MoreHorizontal, Mail, AlertCircle, RefreshCw, Tag } from "lucide-react";
 import type { Email, Label } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -28,6 +30,12 @@ interface GmailEmail {
   to?: string;
   isDraft?: boolean;
   draftId?: string;
+}
+
+interface EmailLabelMapping {
+  labelId: string;
+  labelName: string;
+  labelColor: string;
 }
 
 type PageConfig = {
@@ -135,7 +143,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
   );
 }
 
-function GmailEmailItem({ email }: { email: GmailEmail }) {
+function GmailEmailItem({ email, labelMapping }: { email: GmailEmail; labelMapping?: EmailLabelMapping }) {
   const senderName = email.senderName || email.senderEmail;
   const initials = senderName
     .split(" ")
@@ -180,6 +188,20 @@ function GmailEmailItem({ email }: { email: GmailEmail }) {
               {email.isDraft && (
                 <Badge variant="outline" className="text-xs px-2 py-0 border-orange-500 text-orange-500 bg-orange-500/10">
                   Brouillon
+                </Badge>
+              )}
+              {labelMapping && (
+                <Badge 
+                  variant="outline" 
+                  className="text-xs px-2 py-0"
+                  style={{ 
+                    borderColor: labelMapping.labelColor, 
+                    color: labelMapping.labelColor,
+                    backgroundColor: `${labelMapping.labelColor}10`
+                  }}
+                  data-testid={`badge-label-${email.id}`}
+                >
+                  {labelMapping.labelName}
                 </Badge>
               )}
             </div>
@@ -301,6 +323,7 @@ function DatabaseEmailItem({ email, labels }: { email: Email; labels: Label[] })
 
 export default function InboxPage() {
   const [location] = useLocation();
+  const [selectedLabelFilter, setSelectedLabelFilter] = useState<string | null>(null);
   
   const config = pageConfig[location] || pageConfig["/inbox"];
   
@@ -320,10 +343,31 @@ export default function InboxPage() {
     queryKey: ["/api/labels"],
   });
 
+  // Fetch email-label mappings from Supabase (for Gmail emails that have been processed)
+  const { data: emailLabelMappings } = useQuery<Record<string, EmailLabelMapping>>({
+    queryKey: ["/api/email-label-mappings"],
+    staleTime: 30000,
+  });
+
   const isLoading = config.useDatabase ? dbLoading : gmailLoading;
   const hasError = !config.useDatabase && gmailError;
 
   const filteredDbEmails = config.filter && dbEmails ? dbEmails.filter(config.filter) : dbEmails || [];
+
+  // Filter Gmail emails by label if a label filter is selected
+  const filteredGmailEmails = selectedLabelFilter && emailLabelMappings
+    ? gmailEmails?.filter(email => emailLabelMappings[email.gmailMessageId]?.labelId === selectedLabelFilter)
+    : gmailEmails;
+
+  // Get unique labels that have emails in the current view
+  const availableLabels = emailLabelMappings
+    ? Object.values(emailLabelMappings).reduce((acc, mapping) => {
+        if (!acc.find(l => l.labelId === mapping.labelId)) {
+          acc.push(mapping);
+        }
+        return acc;
+      }, [] as EmailLabelMapping[])
+    : [];
 
   const handleRefresh = () => {
     if (config.useDatabase) {
@@ -338,6 +382,38 @@ export default function InboxPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <h1 className="text-2xl font-bold text-foreground" data-testid="page-title">{config.title}</h1>
         <div className="flex items-center gap-3">
+          {/* Label filter dropdown - only show for Gmail pages with available labels */}
+          {!config.useDatabase && availableLabels.length > 0 && (
+            <Select 
+              value={selectedLabelFilter || "all"} 
+              onValueChange={(value) => setSelectedLabelFilter(value === "all" ? null : value)}
+            >
+              <SelectTrigger className="w-[180px]" data-testid="select-label-filter">
+                <Tag size={14} className="mr-2 text-muted-foreground" />
+                <SelectValue placeholder="Filtrer par label" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" data-testid="filter-all">
+                  Tous les emails
+                </SelectItem>
+                {availableLabels.map((label) => (
+                  <SelectItem 
+                    key={label.labelId} 
+                    value={label.labelId}
+                    data-testid={`filter-label-${label.labelId}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <div 
+                        className="w-3 h-3 rounded-full" 
+                        style={{ backgroundColor: label.labelColor }}
+                      />
+                      {label.labelName}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Button 
             variant="ghost" 
             size="icon"
@@ -349,7 +425,7 @@ export default function InboxPage() {
           <span className="text-sm text-muted-foreground" data-testid="email-count">
             {config.useDatabase 
               ? `${filteredDbEmails.length} email${filteredDbEmails.length !== 1 ? "s" : ""}`
-              : `${gmailEmails?.length || 0} email${(gmailEmails?.length || 0) !== 1 ? "s" : ""}`
+              : `${filteredGmailEmails?.length || 0} email${(filteredGmailEmails?.length || 0) !== 1 ? "s" : ""}`
             }
           </span>
         </div>
@@ -373,12 +449,16 @@ export default function InboxPage() {
           </div>
         )
       ) : (
-        (gmailEmails?.length || 0) === 0 ? (
-          <EmptyState title={config.title} />
+        (filteredGmailEmails?.length || 0) === 0 ? (
+          <EmptyState title={selectedLabelFilter ? "ce filtre" : config.title} />
         ) : (
           <div className="space-y-2">
-            {gmailEmails?.map(email => (
-              <GmailEmailItem key={email.id} email={email} />
+            {filteredGmailEmails?.map(email => (
+              <GmailEmailItem 
+                key={email.id} 
+                email={email} 
+                labelMapping={emailLabelMappings?.[email.gmailMessageId]}
+              />
             ))}
           </div>
         )

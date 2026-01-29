@@ -3,7 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, fetchGmailStats, checkGmailConnection } from "./gmail";
 import { getAuthUrl, exchangeCodeForTokens, isGoogleConnected, disconnectGoogle, getOAuthConfig, getRedirectUri } from "./oauth";
-import { getSupabaseNeedsReviewEmails, getSupabaseLabels, getSupabaseNeedsReviewCount, testSupabaseConnection } from "./supabase";
+import { getSupabaseNeedsReviewEmails, getSupabaseLabels, getSupabaseNeedsReviewCount, testSupabaseConnection, getEmailLabelMappings } from "./supabase";
 import Anthropic from "@anthropic-ai/sdk";
 
 export async function registerRoutes(
@@ -430,6 +430,16 @@ export async function registerRoutes(
       res.json(labels);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch labels" });
+    }
+  });
+
+  // Get email-label mappings from Supabase (gmailMessageId -> label info)
+  app.get("/api/email-label-mappings", async (req, res) => {
+    try {
+      const mappings = await getEmailLabelMappings();
+      res.json(mappings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch email label mappings" });
     }
   });
 

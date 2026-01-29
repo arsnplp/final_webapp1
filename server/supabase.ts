@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, isNotNull } from "drizzle-orm";
 import { pgTable, varchar, text, timestamp, boolean, jsonb, integer, real } from "drizzle-orm/pg-core";
 
 const { Pool } = pg;
@@ -10,18 +10,22 @@ const supabaseSchema = {
     id: varchar("id").primaryKey(),
     gmailMessageId: varchar("gmail_message_id"),
     gmailThreadId: varchar("gmail_thread_id"),
+    gmailDraftId: varchar("gmail_draft_id"),
     subject: varchar("subject"),
     senderEmail: varchar("sender_email"),
     senderName: varchar("sender_name"),
-    bodyPreview: text("body_preview"),
-    body: text("body"),
+    bodyPreview: varchar("body_preview"),
     receivedAt: timestamp("received_at"),
+    processedAt: timestamp("processed_at"),
+    sentAt: timestamp("sent_at"),
     status: varchar("status"),
     labelId: varchar("label_id"),
     isRead: boolean("is_read").default(false),
     isStarred: boolean("is_starred").default(false),
+    hasAttachments: boolean("has_attachments").default(false),
+    attachmentCount: integer("attachment_count").default(0),
     gmailLabels: jsonb("gmail_labels"),
-    aiConfidence: real("ai_confidence"),
+    aiConfidence: varchar("ai_confidence"),
     aiCanRespond: boolean("ai_can_respond"),
     aiReason: text("ai_reason"),
     createdAt: timestamp("created_at").defaultNow(),
@@ -145,5 +149,48 @@ export async function testSupabaseConnection(): Promise<{ connected: boolean; er
     return { connected: true };
   } catch (error: any) {
     return { connected: false, error: error.message };
+  }
+}
+
+export async function getEmailLabelMappings(): Promise<Record<string, { labelId: string; labelName: string; labelColor: string }>> {
+  try {
+    const db = getSupabaseConnection();
+    
+    // Get all emails that have a labelId assigned
+    const emails = await db
+      .select({
+        gmailMessageId: supabaseSchema.emails.gmailMessageId,
+        labelId: supabaseSchema.emails.labelId,
+      })
+      .from(supabaseSchema.emails)
+      .where(isNotNull(supabaseSchema.emails.labelId));
+    
+    // Get all labels
+    const labels = await db
+      .select()
+      .from(supabaseSchema.labels);
+    
+    // Create label lookup map
+    const labelMap: Record<string, { name: string; color: string }> = {};
+    for (const label of labels) {
+      labelMap[label.id] = { name: label.name, color: label.color || '#94a3b8' };
+    }
+    
+    // Build result: gmailMessageId -> label info
+    const result: Record<string, { labelId: string; labelName: string; labelColor: string }> = {};
+    for (const email of emails) {
+      if (email.gmailMessageId && email.labelId && labelMap[email.labelId]) {
+        result[email.gmailMessageId] = {
+          labelId: email.labelId,
+          labelName: labelMap[email.labelId].name,
+          labelColor: labelMap[email.labelId].color,
+        };
+      }
+    }
+    
+    return result;
+  } catch (error: any) {
+    console.error("Email label mappings fetch error:", error.message);
+    return {};
   }
 }
