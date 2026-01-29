@@ -61,23 +61,64 @@ let supabasePool: pg.Pool | null = null;
 let supabaseDb: ReturnType<typeof drizzle> | null = null;
 let lastConnectionString: string | null = null;
 
-function parseSupabaseUrl(url: string) {
-  // Parse: postgresql://user:password@host:port/database
-  const match = url.match(/postgresql:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
-  if (!match) {
-    throw new Error("Invalid Supabase URL format");
+// Stored URL from app_settings (set by UI)
+let storedSupabaseUrl: string | null = null;
+
+export function setStoredSupabaseUrl(url: string | null) {
+  if (storedSupabaseUrl !== url) {
+    storedSupabaseUrl = url;
+    // Force reconnection with new URL
+    if (supabasePool) {
+      supabasePool.end().catch(() => {});
+    }
+    supabaseDb = null;
+    supabasePool = null;
+    lastConnectionString = null;
   }
-  return {
-    user: decodeURIComponent(match[1]),
-    password: decodeURIComponent(match[2]),
-    host: match[3],
-    port: parseInt(match[4]),
-    database: match[5],
-  };
+}
+
+export function getStoredSupabaseUrl(): string | null {
+  return storedSupabaseUrl;
+}
+
+function parseSupabaseUrl(url: string) {
+  // Use URL class for proper parsing (handles query params like ?sslmode=require)
+  try {
+    const parsed = new URL(url);
+    
+    if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') {
+      throw new Error("URL must start with postgresql:// or postgres://");
+    }
+    
+    const user = parsed.username;
+    const password = parsed.password;
+    const host = parsed.hostname;
+    const port = parseInt(parsed.port) || 5432;
+    // Remove leading slash from pathname, and strip query params
+    const database = parsed.pathname.slice(1).split('?')[0];
+    
+    if (!user || !password || !host || !database) {
+      throw new Error("URL must include user, password, host, and database");
+    }
+    
+    return {
+      user: decodeURIComponent(user),
+      password: decodeURIComponent(password),
+      host,
+      port,
+      database,
+    };
+  } catch (error: any) {
+    if (error.message.includes("Invalid URL")) {
+      throw new Error("Invalid Supabase URL format. Expected: postgresql://user:password@host:port/database");
+    }
+    throw error;
+  }
 }
 
 function getSupabaseConnection() {
-  const connectionString = process.env.SUPABASE_DATABASE_URL;
+  // Priority: 1. Stored URL from UI, 2. Environment variable
+  const connectionString = storedSupabaseUrl || process.env.SUPABASE_DATABASE_URL;
   if (!connectionString) {
     throw new Error("SUPABASE_DATABASE_URL not configured");
   }
@@ -109,6 +150,30 @@ function getSupabaseConnection() {
     supabaseDb = drizzle(supabasePool);
   }
   return supabaseDb;
+}
+
+// Test connection with a specific URL (used during configuration)
+export async function testSupabaseConnectionWithUrl(url: string): Promise<{ connected: boolean; error?: string }> {
+  try {
+    const config = parseSupabaseUrl(url);
+    const testPool = new Pool({
+      host: config.host,
+      port: config.port,
+      user: config.user,
+      password: config.password,
+      database: config.database,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
+    });
+    
+    const testDb = drizzle(testPool);
+    await testDb.select().from(supabaseSchema.labels).limit(1);
+    
+    await testPool.end();
+    return { connected: true };
+  } catch (error: any) {
+    return { connected: false, error: error.message };
+  }
 }
 
 export async function getSupabaseNeedsReviewEmails() {

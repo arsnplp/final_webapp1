@@ -181,7 +181,7 @@ function IntegrationsSection() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-primary" />
+            <Settings className="h-5 w-5 text-muted-foreground" />
             Configuration Google OAuth
           </CardTitle>
           <CardDescription>
@@ -219,7 +219,7 @@ function IntegrationsSection() {
               <div className="bg-muted/50 p-4 rounded-lg space-y-3">
                 <h4 className="font-medium text-sm">Guide de configuration Google Cloud</h4>
                 <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
-                  <li>Allez sur <a href="https://console.cloud.google.com" target="_blank" rel="noopener" className="text-primary hover:underline">console.cloud.google.com</a></li>
+                  <li>Allez sur <a href="https://console.cloud.google.com" target="_blank" rel="noopener" className="underline">console.cloud.google.com</a></li>
                   <li>Créez un nouveau projet ou sélectionnez-en un existant</li>
                   <li>Activez l'API Gmail dans "APIs & Services" → "Library"</li>
                   <li>Configurez l'écran de consentement OAuth ("OAuth consent screen")</li>
@@ -432,108 +432,222 @@ function IntegrationsSection() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Database className="h-5 w-5 text-emerald-500" />
-            Supabase
-          </CardTitle>
-          <CardDescription>
-            Base de données PostgreSQL hébergée pour stocker vos données
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-3">
-              {isLoading ? (
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              ) : status?.supabase?.connected ? (
-                <>
-                  <CheckCircle className="h-5 w-5 text-green-500" />
-                  <span className="text-green-600 font-medium">Configuré</span>
-                </>
-              ) : (
-                <>
-                  <XCircle className="h-5 w-5 text-amber-500" />
-                  <span className="text-amber-600 font-medium">Non configuré</span>
-                </>
-              )}
+      <SupabaseConfigCard />
+
+      <OpenAIConfigCard />
+    </div>
+  );
+}
+
+function SupabaseConfigCard() {
+  const { toast } = useToast();
+  const [databaseUrl, setDatabaseUrl] = useState("");
+  const [showUrl, setShowUrl] = useState(false);
+  const [showConfig, setShowConfig] = useState(false);
+  
+  const { data: config, isLoading: configLoading, refetch } = useQuery<{
+    configured: boolean;
+    hasStoredUrl: boolean;
+    hasEnvUrl: boolean;
+    source: string;
+  }>({
+    queryKey: ["/api/supabase/config"],
+  });
+  
+  const { data: status, isLoading: statusLoading } = useQuery<{
+    gmail: { connected: boolean };
+    supabase: { connected: boolean };
+  }>({
+    queryKey: ["/api/integrations/status"],
+  });
+  
+  const isLoading = configLoading || statusLoading;
+  const isConnected = status?.supabase?.connected;
+
+  const saveMutation = useMutation({
+    mutationFn: async (data: { databaseUrl: string }) => {
+      const res = await fetch("/api/supabase/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Erreur de configuration");
+      }
+      return json;
+    },
+    onSuccess: () => {
+      toast({ title: "URL sauvegardée", description: "La connexion Supabase a été configurée avec succès." });
+      refetch();
+      queryClient.invalidateQueries({ queryKey: ["/api/integrations/status"] });
+      setDatabaseUrl("");
+      setShowConfig(false);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Erreur", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/supabase/config", { method: "DELETE" });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Configuration supprimée", description: "L'URL Supabase a été retirée." });
+      refetch();
+      queryClient.invalidateQueries({ queryKey: ["/api/integrations/status"] });
+    },
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Database className="h-5 w-5 text-emerald-500" />
+          Supabase
+        </CardTitle>
+        <CardDescription>
+          Base de données PostgreSQL pour stocker vos labels, documents et emails traités
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            {isLoading ? (
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            ) : isConnected ? (
+              <>
+                <CheckCircle className="h-5 w-5 text-green-500" />
+                <div>
+                  <span className="text-green-600 font-medium">Connecté</span>
+                  <span className="text-sm text-muted-foreground ml-2">
+                    ({config?.source === "database" ? "URL stockée" : "variable d'environnement"})
+                  </span>
+                </div>
+              </>
+            ) : config?.configured ? (
+              <>
+                <XCircle className="h-5 w-5 text-red-500" />
+                <div>
+                  <span className="text-red-600 font-medium">Erreur de connexion</span>
+                  <span className="text-sm text-muted-foreground ml-2">
+                    (URL configurée mais connexion échouée)
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <XCircle className="h-5 w-5 text-amber-500" />
+                <span className="text-amber-600 font-medium">Non configuré</span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => window.open("https://supabase.com/dashboard", "_blank")}
+              data-testid="button-open-supabase"
+            >
+              <ExternalLink className="h-4 w-4 mr-2" />
+              Ouvrir Supabase
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => setShowConfig(!showConfig)}
+              data-testid="button-toggle-supabase-config"
+            >
+              <Settings className="h-4 w-4 mr-2" />
+              {showConfig ? "Masquer" : "Configurer"}
+            </Button>
+          </div>
+        </div>
+
+        {showConfig && (
+          <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Entrez l'URL de connexion de votre base Supabase. Vous la trouverez dans{" "}
+                <a 
+                  href="https://supabase.com/dashboard/project/_/settings/database" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  Project Settings → Database → Connection string → URI
+                </a>
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => window.open("https://supabase.com/dashboard", "_blank")}
-                data-testid="button-open-supabase"
+            
+            <div className="flex gap-2 flex-wrap">
+              <div className="flex-1 min-w-[250px]">
+                <Input
+                  type={showUrl ? "text" : "password"}
+                  placeholder="postgresql://user:password@host:port/database"
+                  value={databaseUrl}
+                  onChange={(e) => setDatabaseUrl(e.target.value)}
+                  data-testid="input-supabase-url"
+                />
+              </div>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setShowUrl(!showUrl)}
+                data-testid="button-toggle-url-visibility"
               >
-                <ExternalLink className="h-4 w-4 mr-2" />
-                Ouvrir Supabase
+                {showUrl ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
-              {status?.supabase?.connected ? (
+            </div>
+            
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                onClick={() => saveMutation.mutate({ databaseUrl })}
+                disabled={!databaseUrl || saveMutation.isPending}
+                data-testid="button-save-supabase-url"
+              >
+                {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Sauvegarder
+              </Button>
+              {config?.hasStoredUrl && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button 
                       variant="outline" 
-                      size="sm"
-                      className="text-destructive border-destructive/50 hover:bg-destructive/10"
-                      data-testid="button-disconnect-supabase"
+                      className="text-destructive border-destructive/50"
+                      data-testid="button-delete-supabase-config"
                     >
-                      <Unplug className="h-4 w-4 mr-2" />
-                      Déconnecter
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Supprimer
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Déconnecter Supabase ?</AlertDialogTitle>
+                      <AlertDialogTitle>Supprimer la configuration Supabase ?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Pour déconnecter Supabase, vous devez supprimer la variable SUPABASE_DATABASE_URL 
-                        dans les secrets de votre projet Replit.
+                        L'URL de la base de données sera retirée. Vous pourrez la reconfigurer plus tard.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Annuler</AlertDialogCancel>
-                      <AlertDialogAction 
-                        onClick={() => {
-                          window.open("/__repl#secrets", "_blank");
-                          toast({ 
-                            title: "Page des secrets ouverte", 
-                            description: "Supprimez SUPABASE_DATABASE_URL pour déconnecter." 
-                          });
-                        }}
-                      >
-                        Ouvrir les secrets
+                      <AlertDialogAction onClick={() => deleteMutation.mutate()}>
+                        Supprimer
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
-              ) : (
-                <Button 
-                  variant="default" 
-                  size="sm"
-                  onClick={() => {
-                    window.open("/__repl#secrets", "_blank");
-                    toast({ 
-                      title: "Page des secrets ouverte", 
-                      description: "Ajoutez SUPABASE_DATABASE_URL pour connecter Supabase." 
-                    });
-                  }}
-                  data-testid="button-connect-supabase"
-                >
-                  <Link2 className="h-4 w-4 mr-2" />
-                  Configurer
-                </Button>
               )}
             </div>
           </div>
-          <p className="text-sm text-muted-foreground mt-4">
-            Supabase fournit une base de données PostgreSQL externe. 
-            Ajoutez la variable <strong>SUPABASE_DATABASE_URL</strong> dans vos secrets pour l'utiliser.
-          </p>
-        </CardContent>
-      </Card>
-
-      <OpenAIConfigCard />
-    </div>
+        )}
+        
+        <p className="text-sm text-muted-foreground">
+          Supabase stocke vos labels, documents et les emails traités par le workflow d'IA.
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -647,7 +761,7 @@ function OpenAIConfigCard() {
             <div className="bg-muted/50 p-4 rounded-lg space-y-3">
               <h4 className="font-medium text-sm">Comment obtenir une clé API OpenAI</h4>
               <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
-                <li>Créez un compte sur <a href="https://platform.openai.com" target="_blank" rel="noopener" className="underline hover:opacity-80" data-testid="link-openai-platform">platform.openai.com</a></li>
+                <li>Créez un compte sur <a href="https://platform.openai.com" target="_blank" rel="noopener" className="underline" data-testid="link-openai-platform">platform.openai.com</a></li>
                 <li>Allez dans "API Keys" dans votre profil</li>
                 <li>Cliquez "Create new secret key"</li>
                 <li>Copiez la clé générée (elle commence par "sk-")</li>
@@ -834,7 +948,7 @@ function LabelsSection() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Tag className="h-5 w-5 text-primary" />
+              <Tag className="h-5 w-5 text-muted-foreground" />
               Gestion des labels
             </CardTitle>
             <CardDescription>

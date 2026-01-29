@@ -7,7 +7,9 @@ import {
   getSupabaseNeedsReviewEmails, 
   getSupabaseLabels, 
   getSupabaseNeedsReviewCount, 
-  testSupabaseConnection, 
+  testSupabaseConnection,
+  testSupabaseConnectionWithUrl,
+  setStoredSupabaseUrl,
   getEmailLabelMappings,
   getLabelEmailCounts,
   createSupabaseLabel,
@@ -61,10 +63,29 @@ async function resetDashboardPeriod(): Promise<Date> {
   return newPeriodStart;
 }
 
+// Settings keys for stored configurations
+const SUPABASE_URL_SETTING_KEY = "supabase_database_url";
+
+// Initialize stored Supabase URL from app_settings
+async function initializeStoredSupabaseUrl() {
+  try {
+    const setting = await storage.getSetting(SUPABASE_URL_SETTING_KEY);
+    if (setting?.value && typeof setting.value === 'string' && setting.value.length > 0) {
+      setStoredSupabaseUrl(setting.value);
+      console.log("Supabase URL loaded from database settings");
+    }
+  } catch (error) {
+    console.log("No stored Supabase URL found, will use env var if available");
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // Initialize stored Supabase URL on startup
+  await initializeStoredSupabaseUrl();
   
   // OAuth routes
   app.get("/api/auth/google", async (req, res) => {
@@ -897,6 +918,73 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Failed to delete document" });
+    }
+  });
+
+  // Supabase URL management (uses SUPABASE_URL_SETTING_KEY defined at top)
+  
+  app.get("/api/supabase/config", async (req, res) => {
+    try {
+      const setting = await storage.getSetting(SUPABASE_URL_SETTING_KEY);
+      const hasStoredUrl = !!(setting?.value && typeof setting.value === 'string' && setting.value.length > 0);
+      const hasEnvUrl = !!process.env.SUPABASE_DATABASE_URL;
+      
+      res.json({
+        configured: hasStoredUrl || hasEnvUrl,
+        hasStoredUrl,
+        hasEnvUrl,
+        source: hasStoredUrl ? "database" : hasEnvUrl ? "environment" : "none"
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get Supabase config" });
+    }
+  });
+  
+  app.post("/api/supabase/config", async (req, res) => {
+    try {
+      const { databaseUrl } = req.body;
+      
+      if (!databaseUrl || typeof databaseUrl !== 'string' || databaseUrl.trim().length === 0) {
+        return res.status(400).json({ error: "L'URL de la base de données est requise" });
+      }
+      
+      // Validate URL format (accept postgresql:// or postgres://, with optional query params)
+      const urlPattern = /^postgres(ql)?:\/\/[^:]+:[^@]+@[^:]+:\d+\/[^?]+(\?.*)?$/;
+      if (!urlPattern.test(databaseUrl.trim())) {
+        return res.status(400).json({ 
+          error: "Format d'URL invalide. L'URL doit être au format: postgresql://user:password@host:port/database" 
+        });
+      }
+      
+      // Test the connection first
+      const testResult = await testSupabaseConnectionWithUrl(databaseUrl.trim());
+      
+      if (!testResult.connected) {
+        return res.status(400).json({ 
+          error: `Connexion échouée: ${testResult.error}` 
+        });
+      }
+      
+      // Save the URL to database
+      await storage.setSetting(SUPABASE_URL_SETTING_KEY, databaseUrl.trim(), "Supabase Database URL");
+      
+      // Update in-memory URL for immediate use
+      setStoredSupabaseUrl(databaseUrl.trim());
+      
+      res.json({ success: true, message: "URL Supabase sauvegardée et connexion réussie" });
+    } catch (error: any) {
+      console.error("Supabase config save error:", error);
+      res.status(500).json({ error: error.message || "Erreur lors de la sauvegarde" });
+    }
+  });
+  
+  app.delete("/api/supabase/config", async (req, res) => {
+    try {
+      await storage.setSetting(SUPABASE_URL_SETTING_KEY, "", "Supabase Database URL");
+      setStoredSupabaseUrl(null);
+      res.json({ success: true, message: "URL Supabase supprimée" });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete Supabase config" });
     }
   });
 
