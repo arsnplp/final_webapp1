@@ -213,8 +213,9 @@ export default function EmailDetailPage() {
     onSuccess: (data: any) => {
       setCurrentDraftId(data.id);
       toast({ title: "Brouillon enregistré" });
-      // Invalidate drafts and sidebar for instant refresh
+      // Invalidate drafts, thread, and sidebar for instant refresh
       queryClient.invalidateQueries({ queryKey: ["/api/gmail/drafts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/gmail/thread", threadId || messageId] });
       queryClient.invalidateQueries({ queryKey: ["/api/sidebar/stats"] });
     },
     onError: () => {
