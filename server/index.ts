@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { cleanupOldEmails } from "./supabase";
 
 const app = express();
 const httpServer = createServer(app);
@@ -98,6 +99,33 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      
+      // Run cleanup on startup (after a small delay to ensure Supabase is connected)
+      setTimeout(async () => {
+        log("Running scheduled cleanup of old emails...", "cleanup");
+        const result = await cleanupOldEmails();
+        if (result.deleted > 0) {
+          log(`Cleanup complete: ${result.deleted} old emails removed`, "cleanup");
+        } else if (result.error) {
+          log(`Cleanup skipped: ${result.error}`, "cleanup");
+        } else {
+          log("Cleanup complete: no old emails to remove", "cleanup");
+        }
+      }, 5000);
+      
+      // Schedule cleanup every 24 hours
+      const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+      setInterval(async () => {
+        log("Running scheduled cleanup of old emails...", "cleanup");
+        const result = await cleanupOldEmails();
+        if (result.deleted > 0) {
+          log(`Cleanup complete: ${result.deleted} old emails removed`, "cleanup");
+        } else if (result.error) {
+          log(`Cleanup skipped: ${result.error}`, "cleanup");
+        } else {
+          log("Cleanup complete: no old emails to remove", "cleanup");
+        }
+      }, TWENTY_FOUR_HOURS);
     },
   );
 })();

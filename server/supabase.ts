@@ -752,3 +752,31 @@ export async function getSupabaseCategoryDistribution(periodStart: Date): Promis
     return [];
   }
 }
+
+// Cleanup old emails (older than 30 days) - keeps labels and documents
+export async function cleanupOldEmails(): Promise<{ deleted: number; error?: string }> {
+  try {
+    const db = getSupabaseConnection();
+    
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    
+    // Delete emails older than 30 days based on receivedAt or createdAt
+    const result = await db.delete(supabaseSchema.emails)
+      .where(
+        sql`COALESCE(${supabaseSchema.emails.receivedAt}, ${supabaseSchema.emails.createdAt}) < ${thirtyDaysAgo}`
+      )
+      .returning({ id: supabaseSchema.emails.id });
+    
+    const deletedCount = result.length;
+    
+    if (deletedCount > 0) {
+      console.log(`[Cleanup] Deleted ${deletedCount} emails older than 30 days`);
+    }
+    
+    return { deleted: deletedCount };
+  } catch (error: any) {
+    console.error("Supabase cleanup error:", error.message);
+    return { deleted: 0, error: error.message };
+  }
+}
