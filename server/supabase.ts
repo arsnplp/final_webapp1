@@ -44,6 +44,21 @@ const supabaseSchema = {
 let supabasePool: pg.Pool | null = null;
 let supabaseDb: ReturnType<typeof drizzle> | null = null;
 
+function parseSupabaseUrl(url: string) {
+  // Parse: postgresql://user:password@host:port/database
+  const match = url.match(/postgresql:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
+  if (!match) {
+    throw new Error("Invalid Supabase URL format");
+  }
+  return {
+    user: decodeURIComponent(match[1]),
+    password: decodeURIComponent(match[2]),
+    host: match[3],
+    port: parseInt(match[4]),
+    database: match[5],
+  };
+}
+
 function getSupabaseConnection() {
   if (!supabaseDb) {
     const connectionString = process.env.SUPABASE_DATABASE_URL;
@@ -51,8 +66,15 @@ function getSupabaseConnection() {
       throw new Error("SUPABASE_DATABASE_URL not configured");
     }
     
+    // Parse URL manually to handle special characters in username/password
+    const config = parseSupabaseUrl(connectionString);
+    
     supabasePool = new Pool({
-      connectionString,
+      host: config.host,
+      port: config.port,
+      user: config.user,
+      password: config.password,
+      database: config.database,
       ssl: { rejectUnauthorized: false },
       connectionTimeoutMillis: 10000,
     });
