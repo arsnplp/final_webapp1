@@ -3,7 +3,20 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, fetchGmailStats, checkGmailConnection } from "./gmail";
 import { getAuthUrl, exchangeCodeForTokens, isGoogleConnected, disconnectGoogle, getOAuthConfig, getRedirectUri } from "./oauth";
-import { getSupabaseNeedsReviewEmails, getSupabaseLabels, getSupabaseNeedsReviewCount, testSupabaseConnection, getEmailLabelMappings } from "./supabase";
+import { 
+  getSupabaseNeedsReviewEmails, 
+  getSupabaseLabels, 
+  getSupabaseNeedsReviewCount, 
+  testSupabaseConnection, 
+  getEmailLabelMappings,
+  createSupabaseLabel,
+  updateSupabaseLabel,
+  deleteSupabaseLabel,
+  getSupabaseDocuments,
+  createSupabaseDocument,
+  updateSupabaseDocument,
+  deleteSupabaseDocument
+} from "./supabase";
 import Anthropic from "@anthropic-ai/sdk";
 
 export async function registerRoutes(
@@ -424,9 +437,10 @@ export async function registerRoutes(
     }
   });
 
+  // Labels from Supabase
   app.get("/api/labels", async (req, res) => {
     try {
-      const labels = await storage.getLabels();
+      const labels = await getSupabaseLabels();
       res.json(labels);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch labels" });
@@ -443,12 +457,38 @@ export async function registerRoutes(
     }
   });
 
+  // Create label in Supabase (description required)
   app.post("/api/labels", async (req, res) => {
     try {
-      const label = await storage.createLabel(req.body);
+      const { name, description, color, icon } = req.body;
+      if (!name || !description) {
+        return res.status(400).json({ error: "Le nom et la description sont obligatoires" });
+      }
+      const label = await createSupabaseLabel({ name, description, color, icon });
+      res.status(201).json(label);
+    } catch (error: any) {
+      console.error("Create label error:", error);
+      res.status(500).json({ error: error.message || "Failed to create label" });
+    }
+  });
+
+  // Update label in Supabase
+  app.patch("/api/labels/:id", async (req, res) => {
+    try {
+      const label = await updateSupabaseLabel(req.params.id, req.body);
       res.json(label);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to create label" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to update label" });
+    }
+  });
+
+  // Delete label from Supabase
+  app.delete("/api/labels/:id", async (req, res) => {
+    try {
+      await deleteSupabaseLabel(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to delete label" });
     }
   });
 
@@ -542,62 +582,54 @@ export async function registerRoutes(
     }
   });
 
-  // Document routes
+  // Document routes (Supabase)
   app.get("/api/documents", async (req, res) => {
     try {
-      const documents = await storage.getDocuments();
+      const documents = await getSupabaseDocuments();
       res.json(documents);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch documents" });
     }
   });
 
-  app.get("/api/documents/:id", async (req, res) => {
-    try {
-      const document = await storage.getDocumentById(req.params.id);
-      if (!document) {
-        return res.status(404).json({ error: "Document not found" });
-      }
-      res.json(document);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch document" });
-    }
-  });
-
+  // Create document in Supabase (title and content/description required)
   app.post("/api/documents", async (req, res) => {
     try {
-      const { title, content, type, category } = req.body;
-      if (!title || !content || !type) {
-        return res.status(400).json({ error: "Title, content, and type are required" });
+      const { title, content, type, category, fileUrl } = req.body;
+      if (!title || !content) {
+        return res.status(400).json({ error: "Le titre et la description sont obligatoires" });
       }
-      const document = await storage.createDocument({ title, content, type, category });
+      const document = await createSupabaseDocument({ 
+        title, 
+        content, 
+        type: type || 'general',
+        category,
+        fileUrl
+      });
       res.status(201).json(document);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to create document" });
+    } catch (error: any) {
+      console.error("Create document error:", error);
+      res.status(500).json({ error: error.message || "Failed to create document" });
     }
   });
 
+  // Update document in Supabase
   app.patch("/api/documents/:id", async (req, res) => {
     try {
-      const document = await storage.updateDocument(req.params.id, req.body);
-      if (!document) {
-        return res.status(404).json({ error: "Document not found" });
-      }
+      const document = await updateSupabaseDocument(req.params.id, req.body);
       res.json(document);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to update document" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to update document" });
     }
   });
 
+  // Delete document from Supabase
   app.delete("/api/documents/:id", async (req, res) => {
     try {
-      const deleted = await storage.deleteDocument(req.params.id);
-      if (!deleted) {
-        return res.status(404).json({ error: "Document not found" });
-      }
+      await deleteSupabaseDocument(req.params.id);
       res.json({ success: true });
-    } catch (error) {
-      res.status(500).json({ error: "Failed to delete document" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to delete document" });
     }
   });
 

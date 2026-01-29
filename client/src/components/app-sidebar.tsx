@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
 import {
   Sidebar,
@@ -16,7 +16,21 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label as FormLabel } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { ComposeEmailDialog } from "@/components/compose-email-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   LayoutDashboard,
   Inbox,
@@ -33,6 +47,7 @@ import {
   Headphones,
   Tag,
   ChevronUp,
+  Loader2,
 } from "lucide-react";
 import type { Label, SidebarStats } from "@shared/schema";
 
@@ -54,9 +69,22 @@ const labelIcons: Record<string, React.ElementType> = {
   "tag": Tag,
 };
 
+const colorOptions = [
+  { value: "#7B3FF2", label: "Violet" },
+  { value: "#3B82F6", label: "Bleu" },
+  { value: "#10B981", label: "Vert" },
+  { value: "#F59E0B", label: "Orange" },
+  { value: "#EF4444", label: "Rouge" },
+  { value: "#EC4899", label: "Rose" },
+  { value: "#6B7280", label: "Gris" },
+];
+
 export function AppSidebar() {
   const [location] = useLocation();
   const [composeOpen, setComposeOpen] = useState(false);
+  const [labelDialogOpen, setLabelDialogOpen] = useState(false);
+  const [labelForm, setLabelForm] = useState({ name: "", description: "", color: "#7B3FF2" });
+  const { toast } = useToast();
   
   const { data: stats, isLoading: statsLoading } = useQuery<SidebarStats>({
     queryKey: ["/api/sidebar/stats"],
@@ -65,6 +93,37 @@ export function AppSidebar() {
   const { data: labels, isLoading: labelsLoading } = useQuery<Label[]>({
     queryKey: ["/api/labels"],
   });
+
+  const createLabelMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string; color: string }) => {
+      return apiRequest("POST", "/api/labels", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
+      toast({ title: "Étiquette créée", description: "L'étiquette a été ajoutée avec succès." });
+      setLabelForm({ name: "", description: "", color: "#7B3FF2" });
+      setLabelDialogOpen(false);
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Erreur", 
+        description: error?.message || "Impossible de créer l'étiquette.", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleCreateLabel = () => {
+    if (!labelForm.name.trim()) {
+      toast({ title: "Erreur", description: "Le nom est obligatoire.", variant: "destructive" });
+      return;
+    }
+    if (!labelForm.description.trim()) {
+      toast({ title: "Erreur", description: "La description est obligatoire.", variant: "destructive" });
+      return;
+    }
+    createLabelMutation.mutate(labelForm);
+  };
 
   return (
     <>
@@ -129,14 +188,93 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel className="flex items-center justify-between">
             <span>Étiquettes</span>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-5 w-5"
-              data-testid="button-add-label"
-            >
-              <Plus size={14} />
-            </Button>
+            <Dialog open={labelDialogOpen} onOpenChange={setLabelDialogOpen}>
+              <DialogTrigger asChild>
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-5 w-5"
+                  data-testid="button-add-label"
+                >
+                  <Plus size={14} />
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Nouvelle étiquette</DialogTitle>
+                  <DialogDescription>
+                    Créez une nouvelle étiquette pour catégoriser vos emails
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <FormLabel htmlFor="label-name">Nom *</FormLabel>
+                    <Input
+                      id="label-name"
+                      value={labelForm.name}
+                      onChange={(e) => setLabelForm({ ...labelForm, name: e.target.value })}
+                      placeholder="Ex: Commandes urgentes"
+                      data-testid="input-label-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <FormLabel htmlFor="label-description">Description *</FormLabel>
+                    <Textarea
+                      id="label-description"
+                      value={labelForm.description}
+                      onChange={(e) => setLabelForm({ ...labelForm, description: e.target.value })}
+                      placeholder="Décrivez clairement à quoi sert cette étiquette..."
+                      className="min-h-[80px]"
+                      data-testid="input-label-description"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Une description claire aide l'IA à catégoriser les emails correctement
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <FormLabel>Couleur</FormLabel>
+                    <div className="flex gap-2 flex-wrap">
+                      {colorOptions.map((color) => (
+                        <button
+                          key={color.value}
+                          type="button"
+                          className={`w-8 h-8 rounded-full border-2 transition-all ${
+                            labelForm.color === color.value 
+                              ? "border-foreground scale-110" 
+                              : "border-transparent hover:scale-105"
+                          }`}
+                          style={{ backgroundColor: color.value }}
+                          onClick={() => setLabelForm({ ...labelForm, color: color.value })}
+                          title={color.label}
+                          data-testid={`color-${color.label.toLowerCase()}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setLabelForm({ name: "", description: "", color: "#7B3FF2" });
+                      setLabelDialogOpen(false);
+                    }}
+                  >
+                    Annuler
+                  </Button>
+                  <Button 
+                    onClick={handleCreateLabel}
+                    disabled={createLabelMutation.isPending}
+                    data-testid="button-save-label"
+                  >
+                    {createLabelMutation.isPending && (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    )}
+                    Créer
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

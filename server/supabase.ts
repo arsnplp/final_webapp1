@@ -34,12 +34,24 @@ const supabaseSchema = {
   labels: pgTable("labels", {
     id: varchar("id").primaryKey(),
     name: varchar("name").notNull(),
-    description: text("description"),
+    description: text("description").notNull(),
     color: varchar("color"),
     icon: varchar("icon"),
     isActive: boolean("is_active").default(true),
     emailCount: integer("email_count").default(0),
     lastUsedAt: timestamp("last_used_at"),
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  }),
+  companyDocuments: pgTable("company_documents", {
+    id: varchar("id").primaryKey(),
+    title: varchar("title").notNull(),
+    content: text("content").notNull(),
+    type: varchar("type").notNull(),
+    category: varchar("category"),
+    isActive: boolean("is_active").default(true),
+    fileUrl: text("file_url"),
+    version: integer("version").default(1),
     createdAt: timestamp("created_at").defaultNow(),
     updatedAt: timestamp("updated_at").defaultNow(),
   }),
@@ -193,4 +205,130 @@ export async function getEmailLabelMappings(): Promise<Record<string, { labelId:
     console.error("Email label mappings fetch error:", error.message);
     return {};
   }
+}
+
+// ========== LABELS CRUD ==========
+
+export async function createSupabaseLabel(data: {
+  name: string;
+  description: string;
+  color?: string;
+  icon?: string;
+}) {
+  const db = getSupabaseConnection();
+  const id = crypto.randomUUID();
+  
+  await db.insert(supabaseSchema.labels).values({
+    id,
+    name: data.name,
+    description: data.description,
+    color: data.color || '#94a3b8',
+    icon: data.icon || 'tag',
+    isActive: true,
+    emailCount: 0,
+  });
+  
+  return { id, ...data };
+}
+
+export async function updateSupabaseLabel(id: string, data: {
+  name?: string;
+  description?: string;
+  color?: string;
+  icon?: string;
+  isActive?: boolean;
+}) {
+  const db = getSupabaseConnection();
+  
+  const updateData: any = { updatedAt: new Date() };
+  if (data.name !== undefined) updateData.name = data.name;
+  if (data.description !== undefined) updateData.description = data.description;
+  if (data.color !== undefined) updateData.color = data.color;
+  if (data.icon !== undefined) updateData.icon = data.icon;
+  if (data.isActive !== undefined) updateData.isActive = data.isActive;
+  
+  await db.update(supabaseSchema.labels)
+    .set(updateData)
+    .where(eq(supabaseSchema.labels.id, id));
+  
+  return { id, ...data };
+}
+
+export async function deleteSupabaseLabel(id: string) {
+  const db = getSupabaseConnection();
+  await db.delete(supabaseSchema.labels)
+    .where(eq(supabaseSchema.labels.id, id));
+  return { success: true };
+}
+
+// ========== DOCUMENTS CRUD ==========
+
+export async function getSupabaseDocuments() {
+  try {
+    const db = getSupabaseConnection();
+    const result = await db
+      .select()
+      .from(supabaseSchema.companyDocuments)
+      .orderBy(desc(supabaseSchema.companyDocuments.createdAt));
+    return result;
+  } catch (error: any) {
+    console.error("Supabase documents fetch error:", error.message);
+    return [];
+  }
+}
+
+export async function createSupabaseDocument(data: {
+  title: string;
+  content: string;
+  type: string;
+  category?: string;
+  fileUrl?: string;
+}) {
+  const db = getSupabaseConnection();
+  const id = crypto.randomUUID();
+  
+  await db.insert(supabaseSchema.companyDocuments).values({
+    id,
+    title: data.title,
+    content: data.content,
+    type: data.type,
+    category: data.category,
+    fileUrl: data.fileUrl,
+    isActive: true,
+    version: 1,
+  });
+  
+  return { id, ...data };
+}
+
+export async function updateSupabaseDocument(id: string, data: {
+  title?: string;
+  content?: string;
+  type?: string;
+  category?: string;
+  fileUrl?: string;
+  isActive?: boolean;
+}) {
+  const db = getSupabaseConnection();
+  
+  const updateData: any = { updatedAt: new Date() };
+  if (data.title !== undefined) updateData.title = data.title;
+  if (data.content !== undefined) updateData.content = data.content;
+  if (data.type !== undefined) updateData.type = data.type;
+  if (data.category !== undefined) updateData.category = data.category;
+  if (data.fileUrl !== undefined) updateData.fileUrl = data.fileUrl;
+  if (data.isActive !== undefined) updateData.isActive = data.isActive;
+  
+  await db.update(supabaseSchema.companyDocuments)
+    .set(updateData)
+    .where(eq(supabaseSchema.companyDocuments.id, id));
+  
+  return { id, ...data };
+}
+
+export async function deleteSupabaseDocument(id: string) {
+  const db = getSupabaseConnection();
+  await db.delete(supabaseSchema.companyDocuments)
+    .where(eq(supabaseSchema.companyDocuments.id, id));
+  return { success: true };
 }

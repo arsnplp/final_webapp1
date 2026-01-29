@@ -6,16 +6,18 @@ This is an email management and automation dashboard application built with Reac
 
 ## Recent Changes (January 2026)
 
+- **Supabase Data Storage**: All labels and documents are now stored in Supabase (not local database)
+- **Label Creation with Description**: Creating a label now requires a mandatory description field (helps AI categorization)
+- **Document Creation with Description**: Creating a document requires both title and content/description
+- **Label CRUD in Supabase**: Full create/update/delete operations for labels via Supabase
+- **Document CRUD in Supabase**: Full create/update/delete operations for documents via Supabase
+- **Label Creation Dialog**: Added dialog in sidebar to create labels with name, description (required), and color picker
 - **Label Display on Gmail Emails**: Emails from Gmail inbox now display labels if they've been processed and labeled in Supabase workflow
 - **Label Filtering**: Dropdown filter in inbox to show only emails with specific labels (appears when processed emails exist)
 - **Email-Label Mappings API**: New endpoint `/api/email-label-mappings` returns gmailMessageId -> label info from Supabase
 - **Supabase Schema Sync**: Updated schema to match actual Supabase table structure (no body column, correct field types)
 - **Boost IA**: Added AI-powered message improvement button using Anthropic Claude API (professional tone, grammar correction)
 - **Compose Email**: Added "Nouveau message" button functionality with compose dialog and Gmail send API
-- **OAuth Validation**: Added input validation for Google OAuth credentials (Client ID/Secret format checking)
-- **Settings Page**: Added /settings page with Integrations and Documents tabs
-- **Document Management**: Full CRUD for company documents (FAQ, policies, templates, guides)
-- **Integration Status**: View Gmail and Supabase connection status with test buttons
 - **Gmail Integration**: Connected Gmail API via Replit connector for email synchronization
 
 ## User Preferences
