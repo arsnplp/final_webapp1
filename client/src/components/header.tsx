@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -14,10 +14,25 @@ import {
   Bell,
   Command,
   Loader2,
+  User,
 } from "lucide-react";
 
 export function Header() {
   const { toast } = useToast();
+
+  const { data: oauthStatus } = useQuery<{
+    connected: boolean;
+    email?: string;
+    name?: string;
+    picture?: string;
+  }>({
+    queryKey: ["/api/auth/google/status"],
+  });
+
+  const userEmail = oauthStatus?.email || "";
+  const userName = oauthStatus?.name || (userEmail ? userEmail.split("@")[0] : "Utilisateur");
+  const userPicture = oauthStatus?.picture || "";
+  const userInitials = userName ? userName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase() : "U";
   
   const syncMutation = useMutation({
     mutationFn: async () => {
@@ -108,14 +123,18 @@ export function Header() {
 
         <div className="flex items-center gap-3 pl-2 border-l border-border ml-2">
           <Avatar className="h-9 w-9" data-testid="user-avatar">
-            <AvatarImage src="" alt="John Doe" />
+            {userPicture && <AvatarImage src={userPicture} alt={userName} />}
             <AvatarFallback className="bg-primary text-primary-foreground text-sm font-medium">
-              JD
+              {oauthStatus?.connected ? userInitials : <User size={16} />}
             </AvatarFallback>
           </Avatar>
           <div className="hidden lg:block">
-            <p className="text-sm font-medium text-foreground" data-testid="text-username">John Doe</p>
-            <p className="text-xs text-muted-foreground">Resp. Support</p>
+            <p className="text-sm font-medium text-foreground" data-testid="text-username">
+              {oauthStatus?.connected ? userName : "Non connecté"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {oauthStatus?.connected ? userEmail : "Gmail non lié"}
+            </p>
           </div>
         </div>
       </div>

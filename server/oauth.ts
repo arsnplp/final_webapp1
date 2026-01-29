@@ -165,6 +165,8 @@ export function checkMissingScopes(grantedScopes: string | null | undefined): st
 export async function isGoogleConnected(): Promise<{ 
   connected: boolean; 
   email?: string;
+  name?: string;
+  picture?: string;
   scopes?: string;
   missingScopes?: string[];
   needsReauth?: boolean;
@@ -184,9 +186,29 @@ export async function isGoogleConnected(): Promise<{
   const missingScopes = checkMissingScopes(token.scope);
   const needsReauth = missingScopes.length > 0;
   
+  // Fetch user profile info from Google
+  let name: string | undefined;
+  let picture: string | undefined;
+  
+  try {
+    const { clientId, clientSecret } = await getOAuthConfig();
+    if (clientId && clientSecret) {
+      const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
+      oauth2Client.setCredentials({ access_token: accessToken });
+      const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
+      const userInfo = await oauth2.userinfo.get();
+      name = userInfo.data.name || undefined;
+      picture = userInfo.data.picture || undefined;
+    }
+  } catch (error) {
+    // Silently fail - just don't include profile info
+  }
+  
   return { 
     connected: true, 
     email: token.email,
+    name,
+    picture,
     scopes: token.scope || undefined,
     missingScopes,
     needsReauth,
