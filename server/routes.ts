@@ -3,6 +3,7 @@ import { type Server } from "http";
 import { storage } from "./storage";
 import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, fetchGmailStats, checkGmailConnection } from "./gmail";
 import { getAuthUrl, exchangeCodeForTokens, isGoogleConnected, disconnectGoogle, getOAuthConfig, getRedirectUri } from "./oauth";
+import { getSupabaseNeedsReviewEmails, getSupabaseLabels, getSupabaseNeedsReviewCount, testSupabaseConnection } from "./supabase";
 import Anthropic from "@anthropic-ai/sdk";
 
 export async function registerRoutes(
@@ -482,17 +483,43 @@ export async function registerRoutes(
       // Try to get real Gmail stats first
       try {
         const gmailStats = await fetchGmailStats();
-        // Get needs_review count from local database
-        const localStats = await storage.getSidebarStats();
-        gmailStats.needsReview = localStats.needsReview;
+        // Get needs_review count from Supabase (external workflow)
+        const supabaseCount = await getSupabaseNeedsReviewCount();
+        gmailStats.needsReview = supabaseCount;
         res.json(gmailStats);
       } catch (gmailError) {
         // Fall back to local database stats if Gmail is not connected
         const stats = await storage.getSidebarStats();
+        // Still try to get Supabase count
+        try {
+          stats.needsReview = await getSupabaseNeedsReviewCount();
+        } catch {}
         res.json(stats);
       }
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch sidebar stats" });
+    }
+  });
+
+  // Needs review emails from Supabase (external workflow data)
+  app.get("/api/emails/needs-review", async (req, res) => {
+    try {
+      const emails = await getSupabaseNeedsReviewEmails();
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Needs review fetch error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch needs_review emails" });
+    }
+  });
+
+  // Labels from Supabase (external workflow data)
+  app.get("/api/supabase/labels", async (req, res) => {
+    try {
+      const labels = await getSupabaseLabels();
+      res.json(labels);
+    } catch (error: any) {
+      console.error("Supabase labels fetch error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch labels from Supabase" });
     }
   });
 
@@ -620,18 +647,19 @@ Message amélioré :`
   app.get("/api/integrations/status", async (req, res) => {
     try {
       let gmailConnected = false;
-      let supabaseConnected = false;
+      let supabaseStatus: { connected: boolean; error?: string } = { connected: false };
       
       try {
         await fetchGmailLabels();
         gmailConnected = true;
       } catch (e) {}
       
-      supabaseConnected = !!process.env.SUPABASE_DATABASE_URL;
+      // Actually test Supabase connection
+      supabaseStatus = await testSupabaseConnection();
       
       res.json({
         gmail: { connected: gmailConnected },
-        supabase: { connected: supabaseConnected }
+        supabase: supabaseStatus
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to check integration status" });
