@@ -266,7 +266,7 @@ export default function EmailDetailPage() {
       });
       if (!res.ok) throw new Error("Failed to boost message");
       const data = await res.json();
-      setReplyBody(data.improvedMessage);
+      setReplyBody(data.improved);
       toast({ title: "Message amélioré par l'IA" });
     } catch {
       toast({ title: "Erreur", description: "Impossible d'améliorer le message", variant: "destructive" });
