@@ -289,10 +289,64 @@ export async function registerRoutes(
     }
   });
 
+  // Get a specific email message
+  app.get("/api/gmail/message/:messageId", async (req, res) => {
+    try {
+      const { fetchGmailMessage } = await import("./gmail.js");
+      const email = await fetchGmailMessage(req.params.messageId);
+      res.json(email);
+    } catch (error: any) {
+      console.error("Gmail message error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch message" });
+    }
+  });
+
+  // Get all messages in a thread (conversation)
+  app.get("/api/gmail/thread/:threadId", async (req, res) => {
+    try {
+      const { fetchGmailThread } = await import("./gmail.js");
+      const emails = await fetchGmailThread(req.params.threadId);
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Gmail thread error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch thread" });
+    }
+  });
+
+  // Get draft for a specific thread
+  app.get("/api/gmail/thread/:threadId/draft", async (req, res) => {
+    try {
+      const { fetchDraftForThread } = await import("./gmail.js");
+      const draft = await fetchDraftForThread(req.params.threadId);
+      res.json(draft);
+    } catch (error: any) {
+      console.error("Gmail draft for thread error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch draft" });
+    }
+  });
+
+  // Create or update a draft
+  app.post("/api/gmail/draft", async (req, res) => {
+    try {
+      const { createOrUpdateDraft } = await import("./gmail.js");
+      const { draftId, threadId, to, subject, body, inReplyTo } = req.body;
+      
+      if (!to || !subject) {
+        return res.status(400).json({ error: "Destinataire et sujet requis" });
+      }
+      
+      const draft = await createOrUpdateDraft({ draftId, threadId, to, subject, body, inReplyTo });
+      res.json(draft);
+    } catch (error: any) {
+      console.error("Gmail draft create/update error:", error);
+      res.status(500).json({ error: error.message || "Failed to save draft" });
+    }
+  });
+
   // Send email via Gmail
   app.post("/api/gmail/send", async (req, res) => {
     try {
-      let { to, subject, body } = req.body;
+      let { to, subject, body, threadId, inReplyTo } = req.body;
       
       if (!to || typeof to !== 'string') {
         return res.status(400).json({ error: "L'adresse du destinataire est requise" });
@@ -309,7 +363,10 @@ export async function registerRoutes(
       }
       
       const { sendGmailEmail } = await import('./gmail');
-      const result = await sendGmailEmail(to, subject, body);
+      const result = await sendGmailEmail(to, subject, body, {
+        threadId: threadId ? String(threadId) : undefined,
+        inReplyTo: inReplyTo ? String(inReplyTo) : undefined,
+      });
       
       res.json({ success: true, messageId: result.id });
     } catch (error: any) {

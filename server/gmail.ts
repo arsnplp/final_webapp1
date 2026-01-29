@@ -307,12 +307,183 @@ export async function fetchGmailStats() {
   };
 }
 
-export async function sendGmailEmail(to: string, subject: string, body: string) {
+export async function fetchGmailMessage(messageId: string) {
   const gmail = await getGmailClient();
   
-  const message = [
+  const emailData = await gmail.users.messages.get({
+    userId: 'me',
+    id: messageId,
+    format: 'full',
+  });
+  
+  return parseEmailMessage({ id: messageId, threadId: emailData.data.threadId }, emailData);
+}
+
+export async function fetchGmailThread(threadId: string) {
+  const gmail = await getGmailClient();
+  
+  const threadData = await gmail.users.threads.get({
+    userId: 'me',
+    id: threadId,
+    format: 'full',
+  });
+  
+  const messages = threadData.data.messages || [];
+  const emails = [];
+  
+  for (const message of messages) {
+    const headers = message.payload?.headers || [];
+    const getHeader = (name: string) => headers.find((h: any) => h.name?.toLowerCase() === name.toLowerCase())?.value || '';
+    
+    const subject = getHeader('Subject');
+    const from = getHeader('From');
+    const to = getHeader('To');
+    const date = getHeader('Date');
+    
+    const fromMatch = from.match(/^(.+?)\s*<(.+?)>$/) || [null, from, from];
+    const senderName = fromMatch[1]?.trim().replace(/^"|"$/g, '') || from;
+    const senderEmail = fromMatch[2] || from;
+    
+    const snippet = message.snippet || '';
+    const body = getEmailBody(message.payload);
+    const labelIds = message.labelIds || [];
+    
+    emails.push({
+      id: message.id!,
+      gmailMessageId: message.id!,
+      gmailThreadId: threadId,
+      subject: subject || '(Sans objet)',
+      senderEmail,
+      senderName: senderName || senderEmail,
+      bodyPreview: snippet,
+      body,
+      receivedAt: date ? new Date(date).toISOString() : new Date().toISOString(),
+      isRead: !labelIds.includes('UNREAD'),
+      isStarred: labelIds.includes('STARRED'),
+      gmailLabels: labelIds,
+      to,
+      isSent: labelIds.includes('SENT'),
+    });
+  }
+  
+  return emails;
+}
+
+export async function fetchDraftForThread(threadId: string) {
+  const gmail = await getGmailClient();
+  
+  try {
+    const response = await gmail.users.drafts.list({
+      userId: 'me',
+      maxResults: 100,
+    });
+    
+    const drafts = response.data.drafts || [];
+    
+    for (const draft of drafts) {
+      const draftData = await gmail.users.drafts.get({
+        userId: 'me',
+        id: draft.id!,
+        format: 'full',
+      });
+      
+      if (draftData.data.message?.threadId === threadId) {
+        const message = draftData.data.message;
+        const headers = message.payload?.headers || [];
+        const getHeader = (name: string) => headers.find((h: any) => h.name?.toLowerCase() === name.toLowerCase())?.value || '';
+        
+        return {
+          draftId: draft.id!,
+          messageId: message.id,
+          threadId: message.threadId,
+          subject: getHeader('Subject') || '',
+          to: getHeader('To') || '',
+          body: getEmailBody(message.payload),
+          snippet: message.snippet || '',
+        };
+      }
+    }
+    
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function createOrUpdateDraft(options: {
+  draftId?: string;
+  threadId?: string;
+  to: string;
+  subject: string;
+  body: string;
+  inReplyTo?: string;
+}) {
+  const gmail = await getGmailClient();
+  
+  const headers = [
+    `To: ${options.to}`,
+    `Subject: ${options.subject}`,
+  ];
+  
+  if (options.inReplyTo) {
+    headers.push(`In-Reply-To: ${options.inReplyTo}`);
+    headers.push(`References: ${options.inReplyTo}`);
+  }
+  
+  const message = [...headers, '', options.body].join('\n');
+  
+  const encodedMessage = Buffer.from(message)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  
+  if (options.draftId) {
+    const response = await gmail.users.drafts.update({
+      userId: 'me',
+      id: options.draftId,
+      requestBody: {
+        message: {
+          raw: encodedMessage,
+          threadId: options.threadId,
+        },
+      },
+    });
+    return response.data;
+  } else {
+    const response = await gmail.users.drafts.create({
+      userId: 'me',
+      requestBody: {
+        message: {
+          raw: encodedMessage,
+          threadId: options.threadId,
+        },
+      },
+    });
+    return response.data;
+  }
+}
+
+export async function sendGmailEmail(
+  to: string, 
+  subject: string, 
+  body: string, 
+  options?: { threadId?: string; inReplyTo?: string }
+) {
+  const gmail = await getGmailClient();
+  
+  const headers = [
     `To: ${to}`,
     `Subject: ${subject}`,
+  ];
+  
+  if (options?.inReplyTo) {
+    headers.push(`In-Reply-To: <${options.inReplyTo}>`);
+    headers.push(`References: <${options.inReplyTo}>`);
+  }
+  
+  const message = [
+    ...headers,
     '',
     body
   ].join('\n');
@@ -323,11 +494,17 @@ export async function sendGmailEmail(to: string, subject: string, body: string) 
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
+  const requestBody: { raw: string; threadId?: string } = {
+    raw: encodedMessage,
+  };
+  
+  if (options?.threadId) {
+    requestBody.threadId = options.threadId;
+  }
+
   const response = await gmail.users.messages.send({
     userId: 'me',
-    requestBody: {
-      raw: encodedMessage,
-    },
+    requestBody,
   });
 
   return response.data;

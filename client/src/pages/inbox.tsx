@@ -163,7 +163,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
   );
 }
 
-function GmailEmailItem({ email, labelMapping }: { email: GmailEmail; labelMapping?: EmailLabelMapping }) {
+function GmailEmailItem({ email, labelMapping, onNavigate }: { email: GmailEmail; labelMapping?: EmailLabelMapping; onNavigate: (messageId: string, threadId: string) => void }) {
   const senderName = email.senderName || email.senderEmail;
   const initials = senderName
     .split(" ")
@@ -174,16 +174,23 @@ function GmailEmailItem({ email, labelMapping }: { email: GmailEmail; labelMappi
 
   const isUnread = !email.isRead;
 
+  const handleClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('button') || target.closest('input')) return;
+    onNavigate(email.gmailMessageId, email.gmailThreadId);
+  };
+
   return (
     <Card 
       className={`border border-border/50 bg-card/80 hover-elevate cursor-pointer transition-all ${
         isUnread ? "bg-primary/5 border-primary/20" : ""
       }`}
       data-testid={`email-item-${email.id}`}
+      onClick={handleClick}
     >
       <CardContent className="p-4">
         <div className="flex items-center gap-4">
-          <Checkbox data-testid={`checkbox-email-${email.id}`} />
+          <Checkbox data-testid={`checkbox-email-${email.id}`} onClick={(e) => e.stopPropagation()} />
           
           <Button 
             variant="ghost" 
@@ -341,7 +348,7 @@ function DatabaseEmailItem({ email, labels }: { email: Email; labels: Label[] })
   );
 }
 
-function SupabaseEmailItem({ email, labels }: { email: SupabaseEmail; labels: Label[] }) {
+function SupabaseEmailItem({ email, labels, onNavigate }: { email: SupabaseEmail; labels: Label[]; onNavigate: (messageId: string, threadId: string) => void }) {
   // Find label by ID or by name (gmailLabels field stores the label name as string)
   const label = labels.find(l => 
     l.id === email.labelId || 
@@ -363,16 +370,25 @@ function SupabaseEmailItem({ email, labels }: { email: SupabaseEmail; labels: La
   // Clean up subject (remove "Subject: " prefix if present)
   const subject = (email.subject || "Sans sujet").replace(/^Subject:\s*/i, "");
 
+  const handleClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('button') || target.closest('input')) return;
+    if (email.gmailMessageId) {
+      onNavigate(email.gmailMessageId, email.gmailThreadId || email.gmailMessageId);
+    }
+  };
+
   return (
     <Card 
       className={`border border-border/50 bg-card/80 hover-elevate cursor-pointer transition-all ${
         isUnread ? "bg-primary/5 border-primary/20" : ""
       }`}
       data-testid={`email-item-${email.id}`}
+      onClick={handleClick}
     >
       <CardContent className="p-4">
         <div className="flex items-center gap-4">
-          <Checkbox data-testid={`checkbox-email-${email.id}`} />
+          <Checkbox data-testid={`checkbox-email-${email.id}`} onClick={(e) => e.stopPropagation()} />
           
           <Button 
             variant="ghost" 
@@ -441,7 +457,7 @@ function SupabaseEmailItem({ email, labels }: { email: SupabaseEmail; labels: La
 }
 
 export default function InboxPage() {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [selectedLabelFilter, setSelectedLabelFilter] = useState<string | null>(null);
   
   // Check if we're on a label page (/label/:id)
@@ -524,6 +540,10 @@ export default function InboxPage() {
   const actualIsLoading = isSupabasePage ? supabaseLoading : (useDatabase ? dbLoading : gmailLoading);
   const actualHasError = !useDatabase && !isSupabasePage && gmailError;
 
+  const handleEmailClick = (messageId: string, threadId: string) => {
+    navigate(`/email/${messageId}/${threadId}`);
+  };
+
   return (
     <div className="p-6 space-y-4" data-testid="inbox-page">
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -601,7 +621,7 @@ export default function InboxPage() {
         ) : (
           <div className="space-y-2">
             {filteredSupabaseEmails.map(email => (
-              <SupabaseEmailItem key={email.id} email={email} labels={labels || []} />
+              <SupabaseEmailItem key={email.id} email={email} labels={labels || []} onNavigate={handleEmailClick} />
             ))}
           </div>
         )
@@ -625,6 +645,7 @@ export default function InboxPage() {
                 key={email.id} 
                 email={email} 
                 labelMapping={emailLabelMappings?.[email.gmailMessageId]}
+                onNavigate={handleEmailClick}
               />
             ))}
           </div>
