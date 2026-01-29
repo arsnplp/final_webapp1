@@ -173,10 +173,12 @@ export default function EmailDetailPage() {
     if (thread && thread.length > 0) {
       setExpandedMessages(new Set([thread[thread.length - 1].id]));
       
-      const lastReceived = thread.filter(m => !m.isSent && !m.gmailLabels?.includes("SENT")).pop();
-      if (lastReceived) {
-        setReplyTo(lastReceived.senderEmail);
-        const subject = lastReceived.subject || "";
+      // Get the FIRST message in the thread that was received (the original client's email)
+      // This is the person we want to reply to, not the last message
+      const firstReceived = thread.find(m => !m.isSent && !m.gmailLabels?.includes("SENT"));
+      if (firstReceived) {
+        setReplyTo(firstReceived.senderEmail);
+        const subject = firstReceived.subject || "";
         setReplySubject(subject.startsWith("Re:") ? subject : `Re: ${subject}`);
       }
     }
