@@ -443,6 +443,68 @@ export async function deleteSupabaseDocument(id: string) {
   return { success: true };
 }
 
+// ========== EMAIL STATUS UPDATES ==========
+
+export async function updateEmailStatusByThreadId(threadId: string, status: 'sent' | 'archived', sentAt?: Date) {
+  try {
+    const db = getSupabaseConnection();
+    
+    const updateData: any = { 
+      status,
+      updatedAt: new Date(),
+      processedAt: new Date(),
+    };
+    
+    if (sentAt) {
+      updateData.sentAt = sentAt;
+    }
+    
+    // Update all emails in this thread that are not already sent/archived
+    // This covers needs_review, inbox, and any other pending status
+    const result = await db.update(supabaseSchema.emails)
+      .set(updateData)
+      .where(and(
+        eq(supabaseSchema.emails.gmailThreadId, threadId),
+        sql`${supabaseSchema.emails.status} NOT IN ('sent', 'archived')`
+      ));
+    
+    console.log(`Updated email status for thread ${threadId} to ${status}`);
+    return { success: true, threadId };
+  } catch (error: any) {
+    console.error("Error updating email status in Supabase:", error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function updateEmailStatusByMessageId(gmailMessageId: string, status: 'sent' | 'archived', sentAt?: Date) {
+  try {
+    const db = getSupabaseConnection();
+    
+    const updateData: any = { 
+      status,
+      updatedAt: new Date(),
+      processedAt: new Date(),
+    };
+    
+    if (sentAt) {
+      updateData.sentAt = sentAt;
+    }
+    
+    await db.update(supabaseSchema.emails)
+      .set(updateData)
+      .where(and(
+        eq(supabaseSchema.emails.gmailMessageId, gmailMessageId),
+        sql`${supabaseSchema.emails.status} NOT IN ('sent', 'archived')`
+      ));
+    
+    console.log(`Updated email status for message ${gmailMessageId} to ${status}`);
+    return { success: true, gmailMessageId };
+  } catch (error: any) {
+    console.error("Error updating email status in Supabase:", error.message);
+    return { success: false, error: error.message };
+  }
+}
+
 // ========== DASHBOARD STATS ==========
 
 export interface DashboardPeriodStats {

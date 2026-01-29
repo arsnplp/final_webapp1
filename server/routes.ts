@@ -368,6 +368,24 @@ export async function registerRoutes(
         inReplyTo: inReplyTo ? String(inReplyTo) : undefined,
       });
       
+      // Update email status in Supabase to 'sent' after successful send
+      try {
+        const { updateEmailStatusByThreadId, updateEmailStatusByMessageId } = await import('./supabase');
+        
+        if (threadId) {
+          // Try by threadId first (covers all emails in the thread)
+          const updateResult = await updateEmailStatusByThreadId(String(threadId), 'sent', new Date());
+          console.log(`Supabase status update by threadId: ${JSON.stringify(updateResult)}`);
+        } else if (result.id) {
+          // Fallback to messageId if no threadId provided
+          const updateResult = await updateEmailStatusByMessageId(String(result.id), 'sent', new Date());
+          console.log(`Supabase status update by messageId: ${JSON.stringify(updateResult)}`);
+        }
+      } catch (supabaseError: any) {
+        // Log but don't fail the request - email was sent successfully
+        console.error("Failed to update Supabase status:", supabaseError.message);
+      }
+      
       res.json({ success: true, messageId: result.id });
     } catch (error: any) {
       console.error("Gmail send error:", error);
