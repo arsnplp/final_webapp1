@@ -1,12 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Inbox, CheckCircle, Clock, AlertTriangle, TrendingUp, TrendingDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Inbox, CheckCircle, Clock, AlertTriangle, TrendingUp, TrendingDown, RotateCcw, Calendar, Loader2 } from "lucide-react";
 import type { DashboardStats, WeeklyVolume, CategoryDistribution, AISummary } from "@shared/schema";
 import { EmailVolumeChart } from "@/components/email-volume-chart";
 import { CategoryChart } from "@/components/category-chart";
 import { DailySummary } from "@/components/daily-summary";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface KPICardProps {
   label: string;
@@ -64,7 +67,15 @@ function KPICardSkeleton() {
   );
 }
 
+interface DashboardPeriod {
+  periodStart: string;
+  daysRemaining: number;
+  periodDays: number;
+}
+
 export default function Dashboard() {
+  const { toast } = useToast();
+  
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
   });
@@ -81,13 +92,77 @@ export default function Dashboard() {
     queryKey: ["/api/dashboard/summary"],
   });
 
+  const { data: period } = useQuery<DashboardPeriod>({
+    queryKey: ["/api/dashboard/period"],
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/dashboard/reset");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/weekly-volume"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/period"] });
+      toast({ 
+        title: "Statistiques réinitialisées", 
+        description: "Une nouvelle période de 30 jours a commencé." 
+      });
+    },
+    onError: () => {
+      toast({ 
+        title: "Erreur", 
+        description: "Impossible de réinitialiser les statistiques.", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleReset = () => {
+    if (window.confirm("Êtes-vous sûr de vouloir réinitialiser les statistiques ? Cette action démarrera une nouvelle période de 30 jours.")) {
+      resetMutation.mutate();
+    }
+  };
+
+  const formatDate = (dateStr: string) => {
+    return new Date(dateStr).toLocaleDateString('fr-FR', { 
+      day: 'numeric', 
+      month: 'long', 
+      year: 'numeric' 
+    });
+  };
+
   return (
     <div className="space-y-6 p-6" data-testid="dashboard-page">
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <h1 className="text-2xl font-bold text-foreground" data-testid="dashboard-title">Tableau de Bord</h1>
-        <div className="text-sm text-muted-foreground" data-testid="last-update">
-          Dernière mise à jour: À l'instant
+        <div>
+          <h1 className="text-2xl font-bold text-foreground" data-testid="dashboard-title">Tableau de Bord</h1>
+          {period && (
+            <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground" data-testid="period-info">
+              <Calendar size={14} />
+              <span>Période: {formatDate(period.periodStart)}</span>
+              <Badge variant="outline" className="text-xs">
+                {period.daysRemaining} jours restants
+              </Badge>
+            </div>
+          )}
         </div>
+        <Button 
+          variant="outline" 
+          size="sm"
+          onClick={handleReset}
+          disabled={resetMutation.isPending}
+          data-testid="button-reset-stats"
+        >
+          {resetMutation.isPending ? (
+            <Loader2 size={16} className="animate-spin mr-2" />
+          ) : (
+            <RotateCcw size={16} className="mr-2" />
+          )}
+          Réinitialiser
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="kpi-grid">

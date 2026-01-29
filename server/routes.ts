@@ -15,9 +15,50 @@ import {
   getSupabaseDocuments,
   createSupabaseDocument,
   updateSupabaseDocument,
-  deleteSupabaseDocument
+  deleteSupabaseDocument,
+  getSupabaseDashboardStats,
+  getSupabaseWeeklyVolume,
+  getSupabaseCategoryDistribution
 } from "./supabase";
 import Anthropic from "@anthropic-ai/sdk";
+
+// Dashboard period management
+const PERIOD_DAYS = 30;
+const PERIOD_SETTING_KEY = "dashboard_period_start";
+
+async function getDashboardPeriodStart(): Promise<Date> {
+  try {
+    const setting = await storage.getSetting(PERIOD_SETTING_KEY);
+    if (setting && setting.value) {
+      const valueStr = typeof setting.value === 'string' ? setting.value : String(setting.value);
+      const periodStart = new Date(valueStr);
+      const now = new Date();
+      const daysSincePeriodStart = Math.floor((now.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24));
+      
+      // Auto-reset if period exceeded 30 days
+      if (daysSincePeriodStart >= PERIOD_DAYS) {
+        const newPeriodStart = new Date();
+        await storage.setSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
+        return newPeriodStart;
+      }
+      return periodStart;
+    }
+    
+    // Initialize period if not set
+    const newPeriodStart = new Date();
+    await storage.setSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
+    return newPeriodStart;
+  } catch (error) {
+    // Return current date as fallback
+    return new Date();
+  }
+}
+
+async function resetDashboardPeriod(): Promise<Date> {
+  const newPeriodStart = new Date();
+  await storage.setSetting(PERIOD_SETTING_KEY, newPeriodStart.toISOString(), "Dashboard stats period start date");
+  return newPeriodStart;
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -492,10 +533,57 @@ export async function registerRoutes(
     }
   });
 
+  // Dashboard period info
+  app.get("/api/dashboard/period", async (req, res) => {
+    try {
+      const periodStart = await getDashboardPeriodStart();
+      const now = new Date();
+      const daysRemaining = PERIOD_DAYS - Math.floor((now.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24));
+      res.json({ 
+        periodStart: periodStart.toISOString(), 
+        daysRemaining: Math.max(0, daysRemaining),
+        periodDays: PERIOD_DAYS
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get dashboard period" });
+    }
+  });
+
+  // Reset dashboard stats
+  app.post("/api/dashboard/reset", async (req, res) => {
+    try {
+      const newPeriodStart = await resetDashboardPeriod();
+      res.json({ 
+        success: true, 
+        periodStart: newPeriodStart.toISOString(),
+        message: "Statistiques réinitialisées avec succès"
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to reset dashboard" });
+    }
+  });
+
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
-      const stats = await storage.getDashboardStats();
-      res.json(stats);
+      const periodStart = await getDashboardPeriodStart();
+      const supabaseStats = await getSupabaseDashboardStats(periodStart);
+      
+      // Get previous period stats for trend calculation (stored or calculated)
+      const previousPeriodStart = new Date(periodStart);
+      previousPeriodStart.setDate(previousPeriodStart.getDate() - PERIOD_DAYS);
+      
+      // Calculate trends (difference vs previous period or 0 if first period)
+      res.json({
+        emailsEntrants: supabaseStats.emailsReceived,
+        emailsEntrantsTrend: 0, // Could calculate vs previous period
+        emailsTraites: supabaseStats.emailsProcessed,
+        emailsTraitesTrend: 0,
+        tempsReponseMoyen: supabaseStats.avgResponseTimeMinutes,
+        tempsReponseMoyenTrend: 0,
+        emailsEnAttente: supabaseStats.emailsReceived - supabaseStats.emailsProcessed,
+        emailsEnAttenteTrend: 0,
+        periodStart: periodStart.toISOString(),
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch dashboard stats" });
     }
@@ -503,7 +591,29 @@ export async function registerRoutes(
 
   app.get("/api/dashboard/weekly-volume", async (req, res) => {
     try {
-      const volume = await storage.getWeeklyVolume();
+      const periodStart = await getDashboardPeriodStart();
+      const weeklyData = await getSupabaseWeeklyVolume(periodStart);
+      
+      // Transform to expected format with label categories
+      const volume = weeklyData.map(day => ({
+        day: day.day,
+        total: day.count,
+        ...day.byLabel
+      }));
+      
+      // If no data, return empty default structure
+      if (volume.length === 0) {
+        return res.json([
+          { day: "Mon", total: 0 },
+          { day: "Tue", total: 0 },
+          { day: "Wed", total: 0 },
+          { day: "Thu", total: 0 },
+          { day: "Fri", total: 0 },
+          { day: "Sat", total: 0 },
+          { day: "Sun", total: 0 },
+        ]);
+      }
+      
       res.json(volume);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch weekly volume" });
@@ -512,7 +622,8 @@ export async function registerRoutes(
 
   app.get("/api/dashboard/categories", async (req, res) => {
     try {
-      const categories = await storage.getCategoryDistribution();
+      const periodStart = await getDashboardPeriodStart();
+      const categories = await getSupabaseCategoryDistribution(periodStart);
       res.json(categories);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch categories" });
@@ -521,8 +632,56 @@ export async function registerRoutes(
 
   app.get("/api/dashboard/summary", async (req, res) => {
     try {
-      const summary = await storage.getAISummary();
-      res.json(summary);
+      const periodStart = await getDashboardPeriodStart();
+      const stats = await getSupabaseDashboardStats(periodStart);
+      
+      // Generate dynamic summary based on actual stats
+      const summaries = [];
+      
+      if (stats.emailsProcessed > 0) {
+        const processingRate = Math.round((stats.emailsProcessed / Math.max(1, stats.emailsReceived)) * 100);
+        if (processingRate >= 80) {
+          summaries.push({
+            type: "positive",
+            title: "Bonne Performance:",
+            description: `${processingRate}% des emails ont été traités ce mois-ci.`,
+          });
+        } else if (processingRate < 50) {
+          summaries.push({
+            type: "negative",
+            title: "Attention Requise:",
+            description: `Seulement ${processingRate}% des emails ont été traités. ${stats.emailsReceived - stats.emailsProcessed} emails en attente.`,
+          });
+        }
+      }
+      
+      if (stats.avgResponseTimeMinutes > 0) {
+        if (stats.avgResponseTimeMinutes <= 60) {
+          summaries.push({
+            type: "positive",
+            title: "Temps de Réponse:",
+            description: `Temps moyen de réponse: ${stats.avgResponseTimeMinutes} minutes. Excellent!`,
+          });
+        } else {
+          const hours = Math.round(stats.avgResponseTimeMinutes / 60);
+          summaries.push({
+            type: "negative",
+            title: "Temps de Réponse:",
+            description: `Temps moyen de réponse: ${hours}h. À améliorer.`,
+          });
+        }
+      }
+      
+      // Default message if no data
+      if (summaries.length === 0) {
+        summaries.push({
+          type: "positive",
+          title: "Nouvelle Période:",
+          description: "Les statistiques de cette période viennent de commencer.",
+        });
+      }
+      
+      res.json(summaries);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch summary" });
     }

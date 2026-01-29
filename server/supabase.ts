@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { eq, desc, isNotNull } from "drizzle-orm";
+import { eq, desc, isNotNull, gte, and, sql } from "drizzle-orm";
 import { pgTable, varchar, text, timestamp, boolean, jsonb, integer, real } from "drizzle-orm/pg-core";
 
 const { Pool } = pg;
@@ -331,4 +331,180 @@ export async function deleteSupabaseDocument(id: string) {
   await db.delete(supabaseSchema.companyDocuments)
     .where(eq(supabaseSchema.companyDocuments.id, id));
   return { success: true };
+}
+
+// ========== DASHBOARD STATS ==========
+
+export interface DashboardPeriodStats {
+  periodStart: Date;
+  emailsReceived: number;
+  emailsProcessed: number;
+  emailsByLabel: Record<string, number>;
+  avgResponseTimeMinutes: number;
+}
+
+export async function getSupabaseDashboardStats(periodStart: Date): Promise<DashboardPeriodStats> {
+  try {
+    const db = getSupabaseConnection();
+    
+    // Get all emails received since period start
+    const allEmails = await db
+      .select()
+      .from(supabaseSchema.emails)
+      .where(gte(supabaseSchema.emails.receivedAt, periodStart));
+    
+    // Get processed emails (those with status sent or archived)
+    const processedEmails = allEmails.filter(e => 
+      e.status === 'sent' || e.status === 'archived'
+    );
+    
+    // Count emails by label
+    const emailsByLabel: Record<string, number> = {};
+    const labels = await db.select().from(supabaseSchema.labels);
+    const labelMap: Record<string, string> = {};
+    for (const label of labels) {
+      labelMap[label.id] = label.name;
+      emailsByLabel[label.name] = 0;
+    }
+    
+    for (const email of allEmails) {
+      if (email.labelId && labelMap[email.labelId]) {
+        const labelName = labelMap[email.labelId];
+        emailsByLabel[labelName] = (emailsByLabel[labelName] || 0) + 1;
+      }
+    }
+    
+    // Calculate average response time (difference between receivedAt and processedAt)
+    let totalResponseTime = 0;
+    let responsesCount = 0;
+    
+    for (const email of processedEmails) {
+      if (email.receivedAt && email.processedAt) {
+        const received = new Date(email.receivedAt).getTime();
+        const processed = new Date(email.processedAt).getTime();
+        const diffMinutes = (processed - received) / (1000 * 60);
+        if (diffMinutes > 0 && diffMinutes < 10080) { // Max 1 week
+          totalResponseTime += diffMinutes;
+          responsesCount++;
+        }
+      }
+    }
+    
+    const avgResponseTimeMinutes = responsesCount > 0 
+      ? Math.round(totalResponseTime / responsesCount) 
+      : 0;
+    
+    return {
+      periodStart,
+      emailsReceived: allEmails.length,
+      emailsProcessed: processedEmails.length,
+      emailsByLabel,
+      avgResponseTimeMinutes,
+    };
+  } catch (error: any) {
+    console.error("Supabase dashboard stats error:", error.message);
+    return {
+      periodStart,
+      emailsReceived: 0,
+      emailsProcessed: 0,
+      emailsByLabel: {},
+      avgResponseTimeMinutes: 0,
+    };
+  }
+}
+
+export async function getSupabaseWeeklyVolume(periodStart: Date): Promise<Array<{
+  day: string;
+  count: number;
+  byLabel: Record<string, number>;
+}>> {
+  try {
+    const db = getSupabaseConnection();
+    
+    // Get all emails since period start
+    const allEmails = await db
+      .select()
+      .from(supabaseSchema.emails)
+      .where(gte(supabaseSchema.emails.receivedAt, periodStart));
+    
+    // Get labels for mapping
+    const labels = await db.select().from(supabaseSchema.labels);
+    const labelMap: Record<string, string> = {};
+    for (const label of labels) {
+      labelMap[label.id] = label.name;
+    }
+    
+    // Group by day of week
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weeklyData: Array<{ day: string; count: number; byLabel: Record<string, number> }> = 
+      days.map(day => ({ day, count: 0, byLabel: {} }));
+    
+    for (const email of allEmails) {
+      if (email.receivedAt) {
+        const dayIndex = new Date(email.receivedAt).getDay();
+        weeklyData[dayIndex].count++;
+        
+        if (email.labelId && labelMap[email.labelId]) {
+          const labelName = labelMap[email.labelId];
+          weeklyData[dayIndex].byLabel[labelName] = 
+            (weeklyData[dayIndex].byLabel[labelName] || 0) + 1;
+        }
+      }
+    }
+    
+    // Reorder to start from Monday
+    const mondayFirst = [...weeklyData.slice(1), weeklyData[0]];
+    return mondayFirst;
+  } catch (error: any) {
+    console.error("Supabase weekly volume error:", error.message);
+    return [];
+  }
+}
+
+export async function getSupabaseCategoryDistribution(periodStart: Date): Promise<Array<{
+  name: string;
+  value: number;
+  color: string;
+}>> {
+  try {
+    const db = getSupabaseConnection();
+    
+    // Get all emails since period start
+    const allEmails = await db
+      .select()
+      .from(supabaseSchema.emails)
+      .where(gte(supabaseSchema.emails.receivedAt, periodStart));
+    
+    // Get labels
+    const labels = await db.select().from(supabaseSchema.labels);
+    
+    // Count by label
+    const distribution: Array<{ name: string; value: number; color: string }> = [];
+    let unlabeledCount = 0;
+    
+    for (const label of labels) {
+      const count = allEmails.filter(e => e.labelId === label.id).length;
+      if (count > 0) {
+        distribution.push({
+          name: label.name,
+          value: count,
+          color: label.color || '#94a3b8',
+        });
+      }
+    }
+    
+    unlabeledCount = allEmails.filter(e => !e.labelId).length;
+    if (unlabeledCount > 0) {
+      distribution.push({
+        name: 'Non catégorisé',
+        value: unlabeledCount,
+        color: '#94a3b8',
+      });
+    }
+    
+    return distribution.sort((a, b) => b.value - a.value);
+  } catch (error: any) {
+    console.error("Supabase category distribution error:", error.message);
+    return [];
+  }
 }
