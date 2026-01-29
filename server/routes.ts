@@ -21,7 +21,7 @@ import {
   getSupabaseWeeklyVolume,
   getSupabaseCategoryDistribution
 } from "./supabase";
-import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 
 // Dashboard period management
 const PERIOD_DAYS = 30;
@@ -900,7 +900,7 @@ export async function registerRoutes(
     }
   });
 
-  // AI text improvement route
+  // AI text improvement route (uses Replit AI Integrations - no API key required)
   app.post("/api/ai/boost-message", async (req, res) => {
     try {
       const { message } = req.body;
@@ -909,41 +909,37 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Le message est requis" });
       }
       
-      if (!process.env.ANTHROPIC_API_KEY) {
-        return res.status(500).json({ error: "Clé API Anthropic non configurée" });
-      }
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
       
-      const anthropic = new Anthropic();
-      
-      const response = await anthropic.messages.create({
-        model: "claude-sonnet-4-20250514",
-        max_tokens: 1024,
+      const response = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 1024,
         messages: [
           {
+            role: "system",
+            content: "Tu es un assistant qui améliore des emails professionnels pour une équipe de support e-commerce. Tu réponds UNIQUEMENT avec le message amélioré, sans commentaire ni explication."
+          },
+          {
             role: "user",
-            content: `Tu es un assistant qui améliore des emails professionnels pour une équipe de support e-commerce.
-
-Voici le message à améliorer :
-"""
-${message}
-"""
-
-Règles strictes :
+            content: `Améliore ce message en suivant ces règles :
 1. Garde le sens et l'intention du message original
 2. Corrige toutes les fautes d'orthographe et de grammaire
 3. Améliore la formulation pour un ton professionnel et courtois
 4. Ajoute une formule de politesse si manquante (pas de signature)
 5. Garde le message concis - ne pas trop rallonger
-6. Réponds UNIQUEMENT avec le message amélioré, sans commentaire ni explication
 
-Message amélioré :`
+Message à améliorer :
+"""
+${message}
+"""`
           }
         ]
       });
       
-      const improvedText = response.content[0].type === 'text' 
-        ? response.content[0].text.trim()
-        : message;
+      const improvedText = response.choices[0]?.message?.content?.trim() || message;
       
       res.json({ improved: improvedText });
     } catch (error: any) {
