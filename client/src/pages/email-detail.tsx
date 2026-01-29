@@ -171,7 +171,8 @@ export default function EmailDetailPage() {
 
   useEffect(() => {
     if (thread && thread.length > 0) {
-      setExpandedMessages(new Set([thread[thread.length - 1].id]));
+      // Start with all messages collapsed by default
+      setExpandedMessages(new Set());
       
       // Get the FIRST message in the thread that was received (the original client's email)
       // This is the person we want to reply to, not the last message
