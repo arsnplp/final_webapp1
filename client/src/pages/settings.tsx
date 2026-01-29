@@ -657,26 +657,36 @@ function LabelsSection() {
                 </div>
                 <div className="space-y-2">
                   <Label>Couleur</Label>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="color"
-                      value={formData.color}
-                      onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                      className="w-12 h-10 rounded border cursor-pointer"
-                      data-testid="input-label-color"
-                    />
-                    <Input
-                      value={formData.color}
-                      onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                      placeholder="#3B82F6"
-                      className="w-32 font-mono"
-                    />
-                    <div 
-                      className="h-6 px-3 rounded-full flex items-center text-white text-sm font-medium"
-                      style={{ backgroundColor: formData.color }}
-                    >
-                      {formData.name || "Aperçu"}
-                    </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { color: "#3B82F6", name: "Bleu" },
+                      { color: "#10B981", name: "Vert" },
+                      { color: "#F59E0B", name: "Orange" },
+                      { color: "#EF4444", name: "Rouge" },
+                      { color: "#8B5CF6", name: "Violet" },
+                      { color: "#EC4899", name: "Rose" },
+                      { color: "#6366F1", name: "Indigo" },
+                      { color: "#14B8A6", name: "Turquoise" },
+                      { color: "#6B7280", name: "Gris" },
+                    ].map((preset) => (
+                      <button
+                        key={preset.color}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, color: preset.color })}
+                        className={`w-8 h-8 rounded-full border-2 transition-transform hover:scale-110 ${
+                          formData.color === preset.color ? "border-foreground ring-2 ring-offset-2 ring-primary" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: preset.color }}
+                        title={preset.name}
+                        data-testid={`color-${preset.color}`}
+                      />
+                    ))}
+                  </div>
+                  <div 
+                    className="mt-2 h-6 px-3 rounded-full inline-flex items-center text-white text-sm font-medium"
+                    style={{ backgroundColor: formData.color }}
+                  >
+                    {formData.name || "Aperçu"}
                   </div>
                 </div>
               </div>
