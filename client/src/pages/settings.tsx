@@ -27,9 +27,10 @@ import {
   ExternalLink,
   Unplug,
   Link2,
-  AlertTriangle
+  AlertTriangle,
+  Tag
 } from "lucide-react";
-import type { CompanyDocument } from "@shared/schema";
+import type { CompanyDocument, Label as LabelType } from "@shared/schema";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
@@ -52,6 +53,10 @@ export default function SettingsPage() {
             <Database className="h-4 w-4" />
             Intégrations
           </TabsTrigger>
+          <TabsTrigger value="labels" className="gap-2" data-testid="tab-labels">
+            <Tag className="h-4 w-4" />
+            Labels
+          </TabsTrigger>
           <TabsTrigger value="documents" className="gap-2" data-testid="tab-documents">
             <FileText className="h-4 w-4" />
             Documents
@@ -60,6 +65,10 @@ export default function SettingsPage() {
 
         <TabsContent value="integrations">
           <IntegrationsSection />
+        </TabsContent>
+
+        <TabsContent value="labels">
+          <LabelsSection />
         </TabsContent>
 
         <TabsContent value="documents">
@@ -509,6 +518,263 @@ function IntegrationsSection() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function LabelsSection() {
+  const { toast } = useToast();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingLabel, setEditingLabel] = useState<LabelType | null>(null);
+  const [formData, setFormData] = useState({ name: "", description: "", color: "#3B82F6" });
+
+  const { data: labels = [], isLoading } = useQuery<LabelType[]>({
+    queryKey: ["/api/labels"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string; color: string }) => {
+      return apiRequest("POST", "/api/labels", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
+      toast({ title: "Label créé", description: "Le label a été ajouté avec succès." });
+      resetForm();
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de créer le label.", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<LabelType> }) => {
+      return apiRequest("PATCH", `/api/labels/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
+      toast({ title: "Label mis à jour", description: "Les modifications ont été enregistrées." });
+      resetForm();
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de mettre à jour le label.", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/labels/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
+      toast({ title: "Label supprimé", description: "Le label a été supprimé." });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de supprimer le label.", variant: "destructive" });
+    },
+  });
+
+  const resetForm = () => {
+    setFormData({ name: "", description: "", color: "#3B82F6" });
+    setEditingLabel(null);
+    setIsDialogOpen(false);
+  };
+
+  const handleEdit = (label: LabelType) => {
+    setEditingLabel(label);
+    setFormData({
+      name: label.name,
+      description: label.description || "",
+      color: label.color || "#3B82F6",
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleSubmit = () => {
+    if (!formData.name.trim()) {
+      toast({ title: "Erreur", description: "Le nom est requis.", variant: "destructive" });
+      return;
+    }
+    if (!formData.description.trim()) {
+      toast({ title: "Erreur", description: "La description est requise.", variant: "destructive" });
+      return;
+    }
+
+    if (editingLabel) {
+      updateMutation.mutate({ id: editingLabel.id, data: formData });
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Tag className="h-5 w-5 text-primary" />
+              Gestion des labels
+            </CardTitle>
+            <CardDescription>
+              Créez, modifiez ou supprimez les labels utilisés pour catégoriser les emails
+            </CardDescription>
+          </div>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) resetForm(); setIsDialogOpen(open); }}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-label">
+                <Plus className="h-4 w-4 mr-2" />
+                Ajouter un label
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{editingLabel ? "Modifier le label" : "Nouveau label"}</DialogTitle>
+                <DialogDescription>
+                  {editingLabel ? "Modifiez les informations du label" : "Créez un nouveau label pour catégoriser vos emails"}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label>Nom *</Label>
+                  <Input
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="Ex: URGENT, REFUND, COMPLAINT..."
+                    data-testid="input-label-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Description *</Label>
+                  <Textarea
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    placeholder="Décrivez ce que représente ce label pour aider l'IA à catégoriser les emails..."
+                    rows={3}
+                    data-testid="input-label-description"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Couleur</Label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={formData.color}
+                      onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                      className="w-12 h-10 rounded border cursor-pointer"
+                      data-testid="input-label-color"
+                    />
+                    <Input
+                      value={formData.color}
+                      onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                      placeholder="#3B82F6"
+                      className="w-32 font-mono"
+                    />
+                    <div 
+                      className="h-6 px-3 rounded-full flex items-center text-white text-sm font-medium"
+                      style={{ backgroundColor: formData.color }}
+                    >
+                      {formData.name || "Aperçu"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={resetForm}>
+                  Annuler
+                </Button>
+                <Button 
+                  onClick={handleSubmit}
+                  disabled={createMutation.isPending || updateMutation.isPending}
+                  data-testid="button-submit-label"
+                >
+                  {(createMutation.isPending || updateMutation.isPending) && (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  )}
+                  {editingLabel ? "Enregistrer" : "Créer"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : labels.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <Tag className="h-12 w-12 mx-auto mb-3 opacity-50" />
+            <p>Aucun label pour le moment</p>
+            <p className="text-sm">Créez votre premier label pour commencer</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {labels.map((label) => (
+              <div 
+                key={label.id} 
+                className="flex items-center justify-between p-4 rounded-lg border bg-card hover-elevate"
+                data-testid={`label-item-${label.id}`}
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div 
+                    className="w-4 h-4 rounded-full shrink-0"
+                    style={{ backgroundColor: label.color || "#3B82F6" }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{label.name}</div>
+                    {label.description && (
+                      <p className="text-sm text-muted-foreground truncate">{label.description}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 ml-4">
+                  <Button 
+                    variant="ghost" 
+                    size="icon"
+                    onClick={() => handleEdit(label)}
+                    data-testid={`button-edit-label-${label.id}`}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        className="text-destructive hover:text-destructive"
+                        data-testid={`button-delete-label-${label.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Supprimer ce label ?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Cette action est irréversible. Le label "{label.name}" sera définitivement supprimé.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Annuler</AlertDialogCancel>
+                        <AlertDialogAction 
+                          onClick={() => deleteMutation.mutate(label.id)}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                          Supprimer
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

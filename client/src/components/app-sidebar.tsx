@@ -48,7 +48,6 @@ import {
   Tag,
   ChevronUp,
   Loader2,
-  Trash2,
 } from "lucide-react";
 import type { Label, SidebarStats } from "@shared/schema";
 
@@ -119,30 +118,6 @@ export function AppSidebar() {
       });
     },
   });
-
-  const deleteLabelMutation = useMutation({
-    mutationFn: async (labelId: string) => {
-      return apiRequest("DELETE", `/api/labels/${labelId}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
-      toast({ title: "Étiquette supprimée", description: "L'étiquette a été supprimée avec succès." });
-    },
-    onError: (error: any) => {
-      toast({ 
-        title: "Erreur", 
-        description: error?.message || "Impossible de supprimer l'étiquette.", 
-        variant: "destructive" 
-      });
-    },
-  });
-
-  const handleDeleteLabel = (labelId: string, labelName: string) => {
-    if (window.confirm(`Êtes-vous sûr de vouloir supprimer l'étiquette "${labelName}" ?`)) {
-      deleteLabelMutation.mutate(labelId);
-    }
-  };
 
   const handleCreateLabel = () => {
     if (!labelForm.name.trim()) {
@@ -336,24 +311,10 @@ export function AppSidebar() {
                         </Link>
                       </SidebarMenuButton>
                       {labelEmailCounts && labelEmailCounts[label.id] > 0 && (
-                        <SidebarMenuBadge className="mr-6" data-testid={`badge-count-${label.id}`}>
+                        <SidebarMenuBadge data-testid={`badge-count-${label.id}`}>
                           {labelEmailCounts[label.id]}
                         </SidebarMenuBadge>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="invisible group-hover:visible px-1 shrink-0"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleDeleteLabel(label.id, label.name);
-                        }}
-                        disabled={deleteLabelMutation.isPending}
-                        data-testid={`button-delete-label-${label.id}`}
-                      >
-                        <Trash2 size={14} className="text-destructive" />
-                      </Button>
                     </SidebarMenuItem>
                   );
                 })
