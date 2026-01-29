@@ -38,10 +38,30 @@ interface EmailLabelMapping {
   labelColor: string;
 }
 
+interface SupabaseEmail {
+  id: string;
+  gmailMessageId: string | null;
+  gmailThreadId: string | null;
+  subject: string | null;
+  senderEmail: string | null;
+  senderName: string | null;
+  bodyPreview: string | null;
+  receivedAt: string | null;
+  status: string | null;
+  labelId: string | null;
+  isRead: boolean | null;
+  isStarred: boolean | null;
+  gmailLabels: string | null;
+  aiConfidence: string | null;
+  aiCanRespond: boolean | null;
+  aiReason: string | null;
+}
+
 type PageConfig = {
   title: string;
   apiEndpoint: string;
   useDatabase: boolean;
+  isSupabase?: boolean;
   filter?: (email: Email) => boolean;
 };
 
@@ -68,9 +88,9 @@ const pageConfig: Record<string, PageConfig> = {
   },
   "/needs-review": { 
     title: "À traiter", 
-    apiEndpoint: "/api/emails",
+    apiEndpoint: "/api/supabase/needs-review",
     useDatabase: true,
-    filter: (e) => e.status === "needs_review",
+    isSupabase: true,
   },
   "/sent": { 
     title: "Envoyés", 
@@ -321,6 +341,105 @@ function DatabaseEmailItem({ email, labels }: { email: Email; labels: Label[] })
   );
 }
 
+function SupabaseEmailItem({ email, labels }: { email: SupabaseEmail; labels: Label[] }) {
+  // Find label by ID or by name (gmailLabels field stores the label name as string)
+  const label = labels.find(l => 
+    l.id === email.labelId || 
+    (email.gmailLabels && l.name.toUpperCase() === String(email.gmailLabels).toUpperCase())
+  );
+  
+  // Clean up sender name (remove "From: " prefix if present)
+  const rawSenderName = email.senderName || email.senderEmail || "Inconnu";
+  const senderName = rawSenderName.replace(/^From:\s*/i, "");
+  const initials = senderName
+    .split(" ")
+    .map(n => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2) || "?";
+
+  const isUnread = !email.isRead;
+  
+  // Clean up subject (remove "Subject: " prefix if present)
+  const subject = (email.subject || "Sans sujet").replace(/^Subject:\s*/i, "");
+
+  return (
+    <Card 
+      className={`border border-border/50 bg-card/80 hover-elevate cursor-pointer transition-all ${
+        isUnread ? "bg-primary/5 border-primary/20" : ""
+      }`}
+      data-testid={`email-item-${email.id}`}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-center gap-4">
+          <Checkbox data-testid={`checkbox-email-${email.id}`} />
+          
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className={email.isStarred ? "text-warning" : "text-muted-foreground"}
+            data-testid={`button-star-${email.id}`}
+          >
+            <Star size={16} fill={email.isStarred ? "currentColor" : "none"} />
+          </Button>
+
+          <Avatar className="h-10 w-10">
+            <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className={`text-sm truncate ${isUnread ? "font-semibold text-foreground" : "font-medium text-foreground"}`} data-testid={`text-sender-${email.id}`}>
+                {senderName}
+              </span>
+              {label && (
+                <Badge 
+                  variant="outline" 
+                  className="text-xs px-2 py-0"
+                  style={{ 
+                    borderColor: label.color || "#3B82F6", 
+                    color: label.color || "#3B82F6",
+                    backgroundColor: `${label.color || "#3B82F6"}10`
+                  }}
+                >
+                  {label.name}
+                </Badge>
+              )}
+              {email.aiConfidence && (
+                <Badge variant="outline" className="text-xs px-2 py-0 border-primary text-primary bg-primary/10">
+                  IA: {Math.round(Number(email.aiConfidence) * 100)}%
+                </Badge>
+              )}
+            </div>
+            <p className={`text-sm truncate ${isUnread ? "font-medium text-foreground" : "text-foreground"}`} data-testid={`text-subject-${email.id}`}>
+              {subject}
+            </p>
+            <p className="text-sm text-muted-foreground truncate" data-testid={`text-snippet-${email.id}`}>
+              {email.bodyPreview || ""}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs text-muted-foreground" data-testid={`text-date-${email.id}`}>
+              {email.receivedAt && formatDistanceToNow(new Date(email.receivedAt), { addSuffix: true, locale: fr })}
+            </span>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="text-muted-foreground"
+              data-testid={`button-more-${email.id}`}
+            >
+              <MoreHorizontal size={16} />
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function InboxPage() {
   const [location] = useLocation();
   const [selectedLabelFilter, setSelectedLabelFilter] = useState<string | null>(null);
@@ -339,8 +458,13 @@ export default function InboxPage() {
   });
 
   const { data: dbEmails, isLoading: dbLoading } = useQuery<Email[]>({
-    queryKey: ["/api/emails"],
-    enabled: config.useDatabase,
+    queryKey: [config.apiEndpoint],
+    enabled: config.useDatabase && !config.isSupabase,
+  });
+
+  const { data: supabaseEmails, isLoading: supabaseLoading } = useQuery<SupabaseEmail[]>({
+    queryKey: [config.apiEndpoint],
+    enabled: config.isSupabase === true,
   });
 
   const { data: labels } = useQuery<Label[]>({
@@ -353,10 +477,11 @@ export default function InboxPage() {
     staleTime: 30000,
   });
 
-  const isLoading = config.useDatabase ? dbLoading : gmailLoading;
+  const isLoading = config.isSupabase ? supabaseLoading : (config.useDatabase ? dbLoading : gmailLoading);
   const hasError = !config.useDatabase && gmailError;
 
   const filteredDbEmails = config.filter && dbEmails ? dbEmails.filter(config.filter) : dbEmails || [];
+  const filteredSupabaseEmails = supabaseEmails || [];
 
   // Get the active label filter (from route or dropdown)
   const activeLabelFilter = labelIdFromRoute || selectedLabelFilter;
@@ -394,9 +519,10 @@ export default function InboxPage() {
 
   // For label pages, we use Gmail data (not database)
   const isLabelPage = !!labelIdFromRoute;
-  const useDatabase = isLabelPage ? false : config.useDatabase;
-  const actualIsLoading = useDatabase ? dbLoading : gmailLoading;
-  const actualHasError = !useDatabase && gmailError;
+  const isSupabasePage = config.isSupabase === true;
+  const useDatabase = isLabelPage ? false : (config.useDatabase && !isSupabasePage);
+  const actualIsLoading = isSupabasePage ? supabaseLoading : (useDatabase ? dbLoading : gmailLoading);
+  const actualHasError = !useDatabase && !isSupabasePage && gmailError;
 
   return (
     <div className="p-6 space-y-4" data-testid="inbox-page">
@@ -452,9 +578,11 @@ export default function InboxPage() {
             <RefreshCw size={18} />
           </Button>
           <span className="text-sm text-muted-foreground" data-testid="email-count">
-            {useDatabase 
-              ? `${filteredDbEmails.length} email${filteredDbEmails.length !== 1 ? "s" : ""}`
-              : `${filteredGmailEmails?.length || 0} email${(filteredGmailEmails?.length || 0) !== 1 ? "s" : ""}`
+            {isSupabasePage 
+              ? `${filteredSupabaseEmails.length} email${filteredSupabaseEmails.length !== 1 ? "s" : ""}`
+              : useDatabase 
+                ? `${filteredDbEmails.length} email${filteredDbEmails.length !== 1 ? "s" : ""}`
+                : `${filteredGmailEmails?.length || 0} email${(filteredGmailEmails?.length || 0) !== 1 ? "s" : ""}`
             }
           </span>
         </div>
@@ -467,6 +595,16 @@ export default function InboxPage() {
           message={(gmailError as Error)?.message || "Impossible de charger les emails"} 
           onRetry={() => gmailRefetch()} 
         />
+      ) : isSupabasePage ? (
+        filteredSupabaseEmails.length === 0 ? (
+          <EmptyState title={pageTitle} />
+        ) : (
+          <div className="space-y-2">
+            {filteredSupabaseEmails.map(email => (
+              <SupabaseEmailItem key={email.id} email={email} labels={labels || []} />
+            ))}
+          </div>
+        )
       ) : useDatabase ? (
         filteredDbEmails.length === 0 ? (
           <EmptyState title={pageTitle} />

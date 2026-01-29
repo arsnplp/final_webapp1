@@ -743,6 +743,18 @@ export async function registerRoutes(
     }
   });
 
+  // Emails needs_review from Supabase (external workflow data)
+  app.get("/api/supabase/needs-review", async (req, res) => {
+    try {
+      const { getSupabaseNeedsReviewEmails } = await import("./supabase.js");
+      const emails = await getSupabaseNeedsReviewEmails();
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Supabase needs-review fetch error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch needs_review emails from Supabase" });
+    }
+  });
+
   app.get("/api/gmail/status", async (req, res) => {
     try {
       await fetchGmailLabels();
