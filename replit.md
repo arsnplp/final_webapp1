@@ -6,18 +6,17 @@ This is an email management and automation dashboard application built with Reac
 
 ## Recent Changes (January 2026)
 
+- **Label Display on Gmail Emails**: Emails from Gmail inbox now display labels if they've been processed and labeled in Supabase workflow
+- **Label Filtering**: Dropdown filter in inbox to show only emails with specific labels (appears when processed emails exist)
+- **Email-Label Mappings API**: New endpoint `/api/email-label-mappings` returns gmailMessageId -> label info from Supabase
+- **Supabase Schema Sync**: Updated schema to match actual Supabase table structure (no body column, correct field types)
 - **Boost IA**: Added AI-powered message improvement button using Anthropic Claude API (professional tone, grammar correction)
 - **Compose Email**: Added "Nouveau message" button functionality with compose dialog and Gmail send API
 - **OAuth Validation**: Added input validation for Google OAuth credentials (Client ID/Secret format checking)
 - **Settings Page**: Added /settings page with Integrations and Documents tabs
 - **Document Management**: Full CRUD for company documents (FAQ, policies, templates, guides)
 - **Integration Status**: View Gmail and Supabase connection status with test buttons
-- **Schema Update**: Database schema now matches exact Supabase structure
-- **New Email Fields**: bodyPreview, isRead, isStarred, gmailLabels (jsonb), aiConfidence, aiCanRespond, aiReason
-- **Status-based Filtering**: Emails filtered by status field (inbox/needs_review/draft/sent/archived)
-- **New Routes**: /starred, /needs-review, /archived, /settings pages added
 - **Gmail Integration**: Connected Gmail API via Replit connector for email synchronization
-- **Demo Data Loading**: Added ability to load sample demo data for testing (6 emails, 5 labels)
 
 ## User Preferences
 
