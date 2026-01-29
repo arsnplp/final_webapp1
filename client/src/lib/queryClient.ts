@@ -47,7 +47,8 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      staleTime: Infinity, // Data never becomes stale automatically
+      gcTime: 60 * 60 * 1000, // 1 hour - keep in cache even when component unmounts
       retry: false,
     },
     mutations: {

@@ -468,7 +468,6 @@ export default function InboxPage() {
   const { data: gmailEmails, isLoading: gmailLoading, error: gmailError, refetch: gmailRefetch } = useQuery<GmailEmail[]>({
     queryKey: [config.apiEndpoint],
     enabled: !config.useDatabase,
-    staleTime: 30000,
     retry: 1,
   });
 
@@ -489,7 +488,6 @@ export default function InboxPage() {
   // Fetch email-label mappings from Supabase (for Gmail emails that have been processed)
   const { data: emailLabelMappings } = useQuery<Record<string, EmailLabelMapping>>({
     queryKey: ["/api/email-label-mappings"],
-    staleTime: 30000,
   });
 
   const isLoading = config.isSupabase ? supabaseLoading : (config.useDatabase ? dbLoading : gmailLoading);
