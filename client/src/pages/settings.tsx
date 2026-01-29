@@ -28,7 +28,10 @@ import {
   Unplug,
   Link2,
   AlertTriangle,
-  Tag
+  Tag,
+  Sparkles,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import type { CompanyDocument, Label as LabelType } from "@shared/schema";
 import { format } from "date-fns";
@@ -528,7 +531,213 @@ function IntegrationsSection() {
           </p>
         </CardContent>
       </Card>
+
+      <OpenAIConfigCard />
     </div>
+  );
+}
+
+function OpenAIConfigCard() {
+  const { toast } = useToast();
+  const [apiKey, setApiKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [showConfig, setShowConfig] = useState(false);
+  
+  const { data: config, isLoading, refetch } = useQuery<{
+    configured: boolean;
+    hasStoredKey: boolean;
+    hasEnvKey: boolean;
+    source: string;
+  }>({
+    queryKey: ["/api/openai/config"],
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (data: { apiKey: string }) => {
+      const res = await fetch("/api/openai/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Erreur de configuration");
+      }
+      return json;
+    },
+    onSuccess: () => {
+      toast({ title: "Clé API sauvegardée", description: "La clé OpenAI a été enregistrée avec succès." });
+      refetch();
+      setApiKey("");
+      setShowConfig(false);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Erreur", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/openai/config", { method: "DELETE" });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Clé supprimée", description: "La clé API a été retirée." });
+      refetch();
+    },
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-purple-500" />
+          OpenAI (Boost IA)
+        </CardTitle>
+        <CardDescription>
+          Clé API pour la fonctionnalité d'amélioration automatique des messages
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            {isLoading ? (
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            ) : config?.configured ? (
+              <>
+                <CheckCircle className="h-5 w-5 text-green-500" />
+                <div>
+                  <span className="text-green-600 font-medium">Configuré</span>
+                  <span className="text-sm text-muted-foreground ml-2">
+                    ({config.source === "database" ? "clé stockée" : "variable d'environnement"})
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <XCircle className="h-5 w-5 text-amber-500" />
+                <span className="text-amber-600 font-medium">Non configuré</span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => window.open("https://platform.openai.com/api-keys", "_blank")}
+              data-testid="button-open-openai"
+            >
+              <ExternalLink className="h-4 w-4 mr-2" />
+              Obtenir une clé
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => setShowConfig(!showConfig)}
+              data-testid="button-toggle-openai-config"
+            >
+              <Settings className="h-4 w-4 mr-2" />
+              {showConfig ? "Masquer" : "Configurer"}
+            </Button>
+          </div>
+        </div>
+
+        {showConfig && (
+          <div className="space-y-4 pt-4 border-t">
+            <div className="bg-muted/50 p-4 rounded-lg space-y-3">
+              <h4 className="font-medium text-sm">Comment obtenir une clé API OpenAI</h4>
+              <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                <li>Créez un compte sur <a href="https://platform.openai.com" target="_blank" rel="noopener" className="underline hover:opacity-80" data-testid="link-openai-platform">platform.openai.com</a></li>
+                <li>Allez dans "API Keys" dans votre profil</li>
+                <li>Cliquez "Create new secret key"</li>
+                <li>Copiez la clé générée (elle commence par "sk-")</li>
+                <li>Collez-la ci-dessous et cliquez Sauvegarder</li>
+              </ol>
+              <div className="mt-3 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+                <p className="text-sm text-blue-700 dark:text-blue-400">
+                  <strong>Note :</strong> La clé est stockée de façon sécurisée dans votre base de données. 
+                  Elle n'est jamais exposée côté client.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Clé API OpenAI</Label>
+              <div className="flex gap-2 items-center flex-wrap">
+                <Input 
+                  type={showKey ? "text" : "password"}
+                  value={apiKey} 
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={config?.hasStoredKey ? "••••••••••••• (déjà configurée)" : "sk-..."}
+                  className="flex-1 min-w-[200px]"
+                  data-testid="input-openai-api-key"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowKey(!showKey)}
+                  data-testid="button-toggle-key-visibility"
+                >
+                  {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button 
+                onClick={() => saveMutation.mutate({ apiKey })}
+                disabled={saveMutation.isPending || !apiKey.trim()}
+                data-testid="button-save-openai-key"
+              >
+                {saveMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : null}
+                Sauvegarder
+              </Button>
+              
+              {config?.hasStoredKey && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      className="text-destructive border-destructive/50"
+                      data-testid="button-delete-openai-key"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Supprimer la clé
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Supprimer la clé API ?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Le Boost IA ne fonctionnera plus jusqu'à ce que vous ajoutiez une nouvelle clé.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel data-testid="button-cancel-delete-openai">Annuler</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={() => deleteMutation.mutate()}
+                        data-testid="button-confirm-delete-openai"
+                      >
+                        Supprimer
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!config?.configured && !showConfig && (
+          <p className="text-sm text-amber-600">
+            Configurez une clé API OpenAI pour utiliser la fonctionnalité Boost IA.
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

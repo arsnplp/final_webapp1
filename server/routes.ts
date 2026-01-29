@@ -900,7 +900,72 @@ export async function registerRoutes(
     }
   });
 
-  // AI text improvement route (uses Replit AI Integrations - no API key required)
+  // OpenAI API Key management
+  const OPENAI_API_KEY_SETTING = "openai_api_key";
+  
+  app.get("/api/openai/config", async (req, res) => {
+    try {
+      const setting = await storage.getSetting(OPENAI_API_KEY_SETTING);
+      const hasStoredKey = !!setting?.value;
+      const hasEnvKey = !!(process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY);
+      
+      res.json({
+        configured: hasStoredKey || hasEnvKey,
+        hasStoredKey,
+        hasEnvKey,
+        source: hasStoredKey ? "database" : hasEnvKey ? "environment" : "none"
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get OpenAI config" });
+    }
+  });
+  
+  app.post("/api/openai/config", async (req, res) => {
+    try {
+      const { apiKey } = req.body;
+      
+      if (!apiKey || typeof apiKey !== 'string' || apiKey.trim().length === 0) {
+        return res.status(400).json({ error: "La clé API est requise" });
+      }
+      
+      // Validate the API key format (sk-...)
+      if (!apiKey.startsWith('sk-')) {
+        return res.status(400).json({ error: "Format de clé API invalide. La clé doit commencer par 'sk-'" });
+      }
+      
+      // Test the API key by making a simple request
+      try {
+        const testOpenai = new OpenAI({
+          apiKey: apiKey.trim(),
+        });
+        await testOpenai.models.list();
+      } catch (testError: any) {
+        return res.status(400).json({ 
+          error: "Clé API invalide ou non autorisée. Vérifiez votre clé sur platform.openai.com" 
+        });
+      }
+      
+      // Save the key
+      await storage.setSetting(OPENAI_API_KEY_SETTING, apiKey.trim(), "OpenAI API Key for Boost IA");
+      
+      res.json({ success: true, message: "Clé API sauvegardée" });
+    } catch (error: any) {
+      console.error("OpenAI config save error:", error);
+      res.status(500).json({ error: error.message || "Erreur lors de la sauvegarde" });
+    }
+  });
+  
+  app.delete("/api/openai/config", async (req, res) => {
+    try {
+      // Set empty value to effectively "delete" the key
+      await storage.setSetting(OPENAI_API_KEY_SETTING, "", "OpenAI API Key for Boost IA");
+      res.json({ success: true, message: "Clé API supprimée" });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete OpenAI config" });
+    }
+  });
+
+  // AI text improvement route (uses stored key, Replit AI Integrations, or env var)
   app.post("/api/ai/boost-message", async (req, res) => {
     try {
       const { message } = req.body;
@@ -909,13 +974,36 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Le message est requis" });
       }
       
+      // Priority: 1. Stored key, 2. Replit AI Integrations, 3. OPENAI_API_KEY env var
+      let apiKey = "";
+      let baseURL: string | undefined = undefined;
+      
+      // Check for stored key first
+      const storedKeySetting = await storage.getSetting(OPENAI_API_KEY_SETTING);
+      if (storedKeySetting?.value && typeof storedKeySetting.value === 'string') {
+        apiKey = storedKeySetting.value;
+      } else if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
+        // Replit AI Integrations
+        apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+        baseURL = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+      } else if (process.env.OPENAI_API_KEY) {
+        // Direct env var
+        apiKey = process.env.OPENAI_API_KEY;
+      }
+      
+      if (!apiKey) {
+        return res.status(400).json({ 
+          error: "Clé API OpenAI non configurée. Allez dans Paramètres → Intégrations pour l'ajouter." 
+        });
+      }
+      
       const openai = new OpenAI({
-        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+        apiKey,
+        baseURL,
       });
       
       const response = await openai.chat.completions.create({
-        model: "gpt-5-mini",
+        model: baseURL ? "gpt-5-mini" : "gpt-4o-mini", // Use gpt-5-mini for Replit, gpt-4o-mini for direct OpenAI
         max_completion_tokens: 1024,
         messages: [
           {

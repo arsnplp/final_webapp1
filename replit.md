@@ -19,7 +19,7 @@ This is an email management and automation dashboard application built with Reac
 - **Label Pages**: `/label/:id` route shows only emails with the specified label, with page title showing label name and color indicator
 - **Sidebar Label Counts**: Each label in sidebar displays dynamic email count fetched from Supabase
 - **Supabase Schema Sync**: Updated schema to match actual Supabase table structure (no body column, correct field types)
-- **Boost IA**: Added AI-powered message improvement button using Anthropic Claude API (professional tone, grammar correction)
+- **Boost IA**: AI-powered message improvement using OpenAI (configurable via Settings → Integrations)
 - **Compose Email**: Added "Nouveau message" button functionality with compose dialog and Gmail send API
 - **Gmail Integration**: Connected Gmail API via Replit connector for email synchronization
 
