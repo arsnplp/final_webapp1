@@ -185,12 +185,17 @@ export default function EmailDetailPage() {
   useEffect(() => {
     if (existingDraft) {
       setCurrentDraftId(existingDraft.draftId);
-      setReplyTo(existingDraft.to);
+      if (existingDraft.to) {
+        setReplyTo(existingDraft.to);
+      }
       setReplySubject(existingDraft.subject);
       setReplyBody(existingDraft.body);
       setShowReplyForm(true);
     }
   }, [existingDraft]);
+
+  // Afficher automatiquement le formulaire si un brouillon existe
+  const hasDraft = !!existingDraft || !!currentDraftId;
 
   const saveDraftMutation = useMutation({
     mutationFn: async () => {
@@ -327,7 +332,7 @@ export default function EmailDetailPage() {
             ))}
           </div>
 
-          {!showReplyForm ? (
+          {!showReplyForm && !hasDraft ? (
             <Button 
               onClick={() => setShowReplyForm(true)}
               className="w-full"
@@ -336,7 +341,7 @@ export default function EmailDetailPage() {
               <Reply size={16} className="mr-2" />
               Répondre
             </Button>
-          ) : (
+          ) : (showReplyForm || hasDraft) && (
             <Card className="border border-primary/30 bg-card" data-testid="reply-form">
               <CardContent className="p-4 space-y-4">
                 <div className="flex items-center justify-between">
