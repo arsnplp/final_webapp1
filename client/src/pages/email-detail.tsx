@@ -420,7 +420,7 @@ export default function EmailDetailPage() {
                   <Button 
                     variant="outline"
                     onClick={handleBoostMessage}
-                    disabled={!replyBody.trim() || isBoosting}
+                    disabled={!replyBody?.trim() || isBoosting}
                     data-testid="button-boost-message"
                   >
                     <Sparkles size={16} className="mr-2" />
