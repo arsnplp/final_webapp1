@@ -643,38 +643,110 @@ export async function getSupabaseCategoryDistribution(periodStart: Date): Promis
     
     // Get all emails since period start
     const allEmails = await db
-      .select()
+      .select({
+        labelId: supabaseSchema.emails.labelId,
+        gmailLabels: supabaseSchema.emails.gmailLabels,
+      })
       .from(supabaseSchema.emails)
       .where(gte(supabaseSchema.emails.receivedAt, periodStart));
     
     // Get labels
     const labels = await db.select().from(supabaseSchema.labels);
     
-    // Count by label
-    const distribution: Array<{ name: string; value: number; color: string }> = [];
+    // Create label name to ID mapping and ID to label info mapping
+    const labelNameToId: Record<string, string> = {};
+    const labelById: Record<string, { name: string; color: string }> = {};
+    for (const label of labels) {
+      labelNameToId[label.name.toUpperCase()] = label.id;
+      labelById[label.id] = { name: label.name, color: label.color || '#94a3b8' };
+    }
+    
+    // Count emails per label (using both labelId and gmailLabels fields)
+    const counts: Record<string, number> = {};
     let unlabeledCount = 0;
     
-    for (const label of labels) {
-      const count = allEmails.filter(e => e.labelId === label.id).length;
-      if (count > 0) {
-        distribution.push({
-          name: label.name,
-          value: count,
-          color: label.color || '#94a3b8',
+    for (const email of allEmails) {
+      let labelId: string | null = null;
+      
+      // First try labelId field
+      if (email.labelId) {
+        labelId = email.labelId;
+      } else if (email.gmailLabels) {
+        // Try gmailLabels field
+        let labelName: string | null = null;
+        if (typeof email.gmailLabels === 'string') {
+          labelName = email.gmailLabels.toUpperCase();
+        } else if (Array.isArray(email.gmailLabels) && email.gmailLabels.length > 0) {
+          for (const gl of email.gmailLabels) {
+            const glUpper = String(gl).toUpperCase();
+            if (labelNameToId[glUpper]) {
+              labelName = glUpper;
+              break;
+            }
+          }
+        }
+        if (labelName && labelNameToId[labelName]) {
+          labelId = labelNameToId[labelName];
+        }
+      }
+      
+      if (labelId && labelById[labelId]) {
+        counts[labelId] = (counts[labelId] || 0) + 1;
+      } else {
+        unlabeledCount++;
+      }
+    }
+    
+    // Build raw distribution
+    const rawDistribution: Array<{ name: string; count: number; color: string }> = [];
+    
+    for (const [labelId, count] of Object.entries(counts)) {
+      if (labelById[labelId]) {
+        rawDistribution.push({
+          name: labelById[labelId].name,
+          count: count,
+          color: labelById[labelId].color,
         });
       }
     }
     
-    unlabeledCount = allEmails.filter(e => !e.labelId).length;
     if (unlabeledCount > 0) {
-      distribution.push({
+      rawDistribution.push({
         name: 'Non catégorisé',
-        value: unlabeledCount,
+        count: unlabeledCount,
         color: '#94a3b8',
       });
     }
     
-    return distribution.sort((a, b) => b.value - a.value);
+    // Calculate total
+    const total = rawDistribution.reduce((sum, item) => sum + item.count, 0);
+    
+    if (total === 0) {
+      return [];
+    }
+    
+    // Convert to percentages and ensure they sum to 100%
+    const rawPercentages = rawDistribution.map(item => ({
+      name: item.name,
+      rawValue: (item.count / total) * 100,
+      value: Math.floor((item.count / total) * 100),
+      color: item.color,
+    }));
+    
+    // Sort by raw value descending
+    rawPercentages.sort((a, b) => b.rawValue - a.rawValue);
+    
+    // Distribute remainder to ensure total = 100%
+    const currentSum = rawPercentages.reduce((sum, item) => sum + item.value, 0);
+    let remainder = 100 - currentSum;
+    
+    for (let i = 0; i < rawPercentages.length && remainder > 0; i++) {
+      rawPercentages[i].value += 1;
+      remainder--;
+    }
+    
+    // Return final distribution without raw values
+    return rawPercentages.map(({ name, value, color }) => ({ name, value, color }));
   } catch (error: any) {
     console.error("Supabase category distribution error:", error.message);
     return [];
