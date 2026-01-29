@@ -218,16 +218,24 @@ function IntegrationsSection() {
                 <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
                   <li>Allez sur <a href="https://console.cloud.google.com" target="_blank" rel="noopener" className="text-primary hover:underline">console.cloud.google.com</a></li>
                   <li>Créez un nouveau projet ou sélectionnez-en un existant</li>
-                  <li>Activez l'API Gmail dans "APIs & Services"</li>
-                  <li>Allez dans "Credentials" et créez un "OAuth 2.0 Client ID"</li>
-                  <li>Sélectionnez "Web application"</li>
-                  <li>Ajoutez l'URL de redirection ci-dessous</li>
-                  <li>Copiez le Client ID et Client Secret</li>
+                  <li>Activez l'API Gmail dans "APIs & Services" → "Library"</li>
+                  <li>Configurez l'écran de consentement OAuth ("OAuth consent screen")</li>
+                  <li>Allez dans "Credentials" et cliquez "Create Credentials" → "OAuth 2.0 Client ID"</li>
+                  <li>Sélectionnez "Web application" comme type d'application</li>
+                  <li>Ajoutez l'URL de redirection ci-dessous dans "Authorized redirect URIs"</li>
+                  <li>Copiez le Client ID et Client Secret générés</li>
                 </ol>
+                <div className="mt-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+                  <p className="text-sm text-amber-700 dark:text-amber-400">
+                    <strong>Important :</strong> L'URL de redirection dépend de votre hébergement. 
+                    Si vous hébergez sur Vercel, elle sera du type <code className="bg-muted px-1 rounded">https://votre-app.vercel.app/api/auth/google/callback</code>. 
+                    Pour un domaine personnalisé : <code className="bg-muted px-1 rounded">https://votre-domaine.com/api/auth/google/callback</code>
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-2">
-                <Label>URL de redirection (à ajouter dans Google Cloud)</Label>
+                <Label>URL de redirection actuelle (à ajouter dans Google Cloud)</Label>
                 <div className="flex gap-2">
                   <Input 
                     value={oauthConfig?.callbackUrl || ""} 
@@ -245,6 +253,9 @@ function IntegrationsSection() {
                     <FileText className="h-4 w-4" />
                   </Button>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Cette URL correspond à votre environnement actuel. Sur un autre hébergement (Vercel, etc.), l'URL changera automatiquement.
+                </p>
               </div>
 
               <div className="space-y-2">
