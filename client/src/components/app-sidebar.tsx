@@ -336,7 +336,7 @@ export function AppSidebar() {
                         </Link>
                       </SidebarMenuButton>
                       {labelEmailCounts && labelEmailCounts[label.id] > 0 && (
-                        <SidebarMenuBadge className="mr-1" data-testid={`badge-count-${label.id}`}>
+                        <SidebarMenuBadge className="mr-6" data-testid={`badge-count-${label.id}`}>
                           {labelEmailCounts[label.id]}
                         </SidebarMenuBadge>
                       )}
