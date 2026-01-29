@@ -164,45 +164,155 @@ export async function testSupabaseConnection(): Promise<{ connected: boolean; er
   }
 }
 
+// Get all emails from Supabase (for debugging)
+export async function getSupabaseEmails() {
+  try {
+    const db = getSupabaseConnection();
+    const emails = await db.select().from(supabaseSchema.emails).limit(20);
+    return emails;
+  } catch (error: any) {
+    console.error("Failed to get Supabase emails:", error.message);
+    return [];
+  }
+}
+
 export async function getEmailLabelMappings(): Promise<Record<string, { labelId: string; labelName: string; labelColor: string }>> {
   try {
     const db = getSupabaseConnection();
     
-    // Get all emails that have a labelId assigned
+    // Get all emails (we'll check both labelId and gmailLabels fields)
     const emails = await db
       .select({
         gmailMessageId: supabaseSchema.emails.gmailMessageId,
         labelId: supabaseSchema.emails.labelId,
+        gmailLabels: supabaseSchema.emails.gmailLabels,
       })
-      .from(supabaseSchema.emails)
-      .where(isNotNull(supabaseSchema.emails.labelId));
+      .from(supabaseSchema.emails);
     
     // Get all labels
     const labels = await db
       .select()
       .from(supabaseSchema.labels);
     
-    // Create label lookup map
-    const labelMap: Record<string, { name: string; color: string }> = {};
+    // Create label lookup maps - by ID and by name (for workflow compatibility)
+    const labelMapById: Record<string, { id: string; name: string; color: string }> = {};
+    const labelMapByName: Record<string, { id: string; name: string; color: string }> = {};
     for (const label of labels) {
-      labelMap[label.id] = { name: label.name, color: label.color || '#94a3b8' };
+      const labelInfo = { id: label.id, name: label.name, color: label.color || '#94a3b8' };
+      labelMapById[label.id] = labelInfo;
+      labelMapByName[label.name.toUpperCase()] = labelInfo;
     }
     
     // Build result: gmailMessageId -> label info
     const result: Record<string, { labelId: string; labelName: string; labelColor: string }> = {};
     for (const email of emails) {
-      if (email.gmailMessageId && email.labelId && labelMap[email.labelId]) {
+      if (!email.gmailMessageId) continue;
+      
+      // First try labelId field
+      if (email.labelId && labelMapById[email.labelId]) {
+        const label = labelMapById[email.labelId];
         result[email.gmailMessageId] = {
-          labelId: email.labelId,
-          labelName: labelMap[email.labelId].name,
-          labelColor: labelMap[email.labelId].color,
+          labelId: label.id,
+          labelName: label.name,
+          labelColor: label.color,
         };
+        continue;
+      }
+      
+      // Try gmailLabels field (workflow stores label name here)
+      if (email.gmailLabels) {
+        let labelName: string | null = null;
+        
+        // gmailLabels can be a string or array
+        if (typeof email.gmailLabels === 'string') {
+          labelName = email.gmailLabels.toUpperCase();
+        } else if (Array.isArray(email.gmailLabels) && email.gmailLabels.length > 0) {
+          // Look for known labels in the array
+          for (const gl of email.gmailLabels) {
+            const glUpper = String(gl).toUpperCase();
+            if (labelMapByName[glUpper]) {
+              labelName = glUpper;
+              break;
+            }
+          }
+        }
+        
+        if (labelName && labelMapByName[labelName]) {
+          const label = labelMapByName[labelName];
+          result[email.gmailMessageId] = {
+            labelId: label.id,
+            labelName: label.name,
+            labelColor: label.color,
+          };
+        }
       }
     }
     
     return result;
   } catch (error: any) {
     console.error("Email label mappings fetch error:", error.message);
+    return {};
+  }
+}
+
+// Get email counts per label (based on gmailLabels field or labelId)
+export async function getLabelEmailCounts(): Promise<Record<string, number>> {
+  try {
+    const db = getSupabaseConnection();
+    
+    // Get all emails
+    const emails = await db
+      .select({
+        labelId: supabaseSchema.emails.labelId,
+        gmailLabels: supabaseSchema.emails.gmailLabels,
+      })
+      .from(supabaseSchema.emails);
+    
+    // Get all labels
+    const labels = await db.select().from(supabaseSchema.labels);
+    
+    // Create label name to ID mapping
+    const labelNameToId: Record<string, string> = {};
+    for (const label of labels) {
+      labelNameToId[label.name.toUpperCase()] = label.id;
+    }
+    
+    // Count emails per label
+    const counts: Record<string, number> = {};
+    
+    for (const email of emails) {
+      let labelId: string | null = null;
+      
+      // First try labelId field
+      if (email.labelId) {
+        labelId = email.labelId;
+      } else if (email.gmailLabels) {
+        // Try gmailLabels field
+        let labelName: string | null = null;
+        if (typeof email.gmailLabels === 'string') {
+          labelName = email.gmailLabels.toUpperCase();
+        } else if (Array.isArray(email.gmailLabels) && email.gmailLabels.length > 0) {
+          for (const gl of email.gmailLabels) {
+            const glUpper = String(gl).toUpperCase();
+            if (labelNameToId[glUpper]) {
+              labelName = glUpper;
+              break;
+            }
+          }
+        }
+        if (labelName && labelNameToId[labelName]) {
+          labelId = labelNameToId[labelName];
+        }
+      }
+      
+      if (labelId) {
+        counts[labelId] = (counts[labelId] || 0) + 1;
+      }
+    }
+    
+    return counts;
+  } catch (error: any) {
+    console.error("Label email counts fetch error:", error.message);
     return {};
   }
 }

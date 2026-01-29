@@ -95,12 +95,18 @@ export function AppSidebar() {
     queryKey: ["/api/labels"],
   });
 
+  // Fetch dynamic email counts per label from Supabase
+  const { data: labelEmailCounts } = useQuery<Record<string, number>>({
+    queryKey: ["/api/labels/email-counts"],
+  });
+
   const createLabelMutation = useMutation({
     mutationFn: async (data: { name: string; description: string; color: string }) => {
       return apiRequest("POST", "/api/labels", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
       toast({ title: "Étiquette créée", description: "L'étiquette a été ajoutée avec succès." });
       setLabelForm({ name: "", description: "", color: "#7B3FF2" });
       setLabelDialogOpen(false);
@@ -120,6 +126,7 @@ export function AppSidebar() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/labels"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/labels/email-counts"] });
       toast({ title: "Étiquette supprimée", description: "L'étiquette a été supprimée avec succès." });
     },
     onError: (error: any) => {
@@ -342,8 +349,10 @@ export function AppSidebar() {
                       >
                         <Trash2 size={14} className="text-destructive" />
                       </Button>
-                      {label.emailCount && label.emailCount > 0 && (
-                        <SidebarMenuBadge>{label.emailCount}</SidebarMenuBadge>
+                      {labelEmailCounts && labelEmailCounts[label.id] > 0 && (
+                        <SidebarMenuBadge data-testid={`badge-count-${label.id}`}>
+                          {labelEmailCounts[label.id]}
+                        </SidebarMenuBadge>
                       )}
                     </SidebarMenuItem>
                   );

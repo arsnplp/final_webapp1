@@ -9,6 +9,7 @@ import {
   getSupabaseNeedsReviewCount, 
   testSupabaseConnection, 
   getEmailLabelMappings,
+  getLabelEmailCounts,
   createSupabaseLabel,
   updateSupabaseLabel,
   deleteSupabaseLabel,
@@ -495,6 +496,16 @@ export async function registerRoutes(
       res.json(mappings);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch email label mappings" });
+    }
+  });
+
+  // Get email counts per label
+  app.get("/api/labels/email-counts", async (req, res) => {
+    try {
+      const counts = await getLabelEmailCounts();
+      res.json(counts);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch label email counts" });
     }
   });
 

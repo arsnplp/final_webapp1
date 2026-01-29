@@ -325,6 +325,10 @@ export default function InboxPage() {
   const [location] = useLocation();
   const [selectedLabelFilter, setSelectedLabelFilter] = useState<string | null>(null);
   
+  // Check if we're on a label page (/label/:id)
+  const labelMatch = location.match(/^\/label\/(.+)$/);
+  const labelIdFromRoute = labelMatch ? labelMatch[1] : null;
+  
   const config = pageConfig[location] || pageConfig["/inbox"];
   
   const { data: gmailEmails, isLoading: gmailLoading, error: gmailError, refetch: gmailRefetch } = useQuery<GmailEmail[]>({
@@ -354,10 +358,21 @@ export default function InboxPage() {
 
   const filteredDbEmails = config.filter && dbEmails ? dbEmails.filter(config.filter) : dbEmails || [];
 
+  // Get the active label filter (from route or dropdown)
+  const activeLabelFilter = labelIdFromRoute || selectedLabelFilter;
+
   // Filter Gmail emails by label if a label filter is selected
-  const filteredGmailEmails = selectedLabelFilter && emailLabelMappings
-    ? gmailEmails?.filter(email => emailLabelMappings[email.gmailMessageId]?.labelId === selectedLabelFilter)
+  const filteredGmailEmails = activeLabelFilter && emailLabelMappings
+    ? gmailEmails?.filter(email => emailLabelMappings[email.gmailMessageId]?.labelId === activeLabelFilter)
     : gmailEmails;
+
+  // Get current label info if on label route
+  const currentLabel = labelIdFromRoute && labels 
+    ? labels.find(l => l.id === labelIdFromRoute) 
+    : null;
+
+  // Get page title - use label name if on label page
+  const pageTitle = currentLabel ? currentLabel.name : config.title;
 
   // Get unique labels that have emails in the current view
   const availableLabels = emailLabelMappings
@@ -377,13 +392,27 @@ export default function InboxPage() {
     }
   };
 
+  // For label pages, we use Gmail data (not database)
+  const isLabelPage = !!labelIdFromRoute;
+  const useDatabase = isLabelPage ? false : config.useDatabase;
+  const actualIsLoading = useDatabase ? dbLoading : gmailLoading;
+  const actualHasError = !useDatabase && gmailError;
+
   return (
     <div className="p-6 space-y-4" data-testid="inbox-page">
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <h1 className="text-2xl font-bold text-foreground" data-testid="page-title">{config.title}</h1>
         <div className="flex items-center gap-3">
-          {/* Label filter dropdown - only show for Gmail pages with available labels */}
-          {!config.useDatabase && availableLabels.length > 0 && (
+          {currentLabel && (
+            <div 
+              className="w-4 h-4 rounded-full shrink-0" 
+              style={{ backgroundColor: currentLabel.color || "#3B82F6" }}
+            />
+          )}
+          <h1 className="text-2xl font-bold text-foreground" data-testid="page-title">{pageTitle}</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          {/* Label filter dropdown - only show for Gmail pages with available labels, not on label pages */}
+          {!useDatabase && !isLabelPage && availableLabels.length > 0 && (
             <Select 
               value={selectedLabelFilter || "all"} 
               onValueChange={(value) => setSelectedLabelFilter(value === "all" ? null : value)}
@@ -423,7 +452,7 @@ export default function InboxPage() {
             <RefreshCw size={18} />
           </Button>
           <span className="text-sm text-muted-foreground" data-testid="email-count">
-            {config.useDatabase 
+            {useDatabase 
               ? `${filteredDbEmails.length} email${filteredDbEmails.length !== 1 ? "s" : ""}`
               : `${filteredGmailEmails?.length || 0} email${(filteredGmailEmails?.length || 0) !== 1 ? "s" : ""}`
             }
@@ -431,16 +460,16 @@ export default function InboxPage() {
         </div>
       </div>
 
-      {isLoading ? (
+      {actualIsLoading ? (
         <EmailListSkeleton />
-      ) : hasError ? (
+      ) : actualHasError ? (
         <ErrorState 
           message={(gmailError as Error)?.message || "Impossible de charger les emails"} 
           onRetry={() => gmailRefetch()} 
         />
-      ) : config.useDatabase ? (
+      ) : useDatabase ? (
         filteredDbEmails.length === 0 ? (
-          <EmptyState title={config.title} />
+          <EmptyState title={pageTitle} />
         ) : (
           <div className="space-y-2">
             {filteredDbEmails.map(email => (
@@ -450,7 +479,7 @@ export default function InboxPage() {
         )
       ) : (
         (filteredGmailEmails?.length || 0) === 0 ? (
-          <EmptyState title={selectedLabelFilter ? "ce filtre" : config.title} />
+          <EmptyState title={activeLabelFilter ? pageTitle : config.title} />
         ) : (
           <div className="space-y-2">
             {filteredGmailEmails?.map(email => (
