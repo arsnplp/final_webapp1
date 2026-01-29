@@ -335,6 +335,11 @@ export function AppSidebar() {
                           <span className="truncate">{label.name}</span>
                         </Link>
                       </SidebarMenuButton>
+                      {labelEmailCounts && labelEmailCounts[label.id] > 0 && (
+                        <SidebarMenuBadge className="mr-1" data-testid={`badge-count-${label.id}`}>
+                          {labelEmailCounts[label.id]}
+                        </SidebarMenuBadge>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"
@@ -349,11 +354,6 @@ export function AppSidebar() {
                       >
                         <Trash2 size={14} className="text-destructive" />
                       </Button>
-                      {labelEmailCounts && labelEmailCounts[label.id] > 0 && (
-                        <SidebarMenuBadge data-testid={`badge-count-${label.id}`}>
-                          {labelEmailCounts[label.id]}
-                        </SidebarMenuBadge>
-                      )}
                     </SidebarMenuItem>
                   );
                 })
