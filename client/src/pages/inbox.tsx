@@ -94,9 +94,8 @@ const pageConfig: Record<string, PageConfig> = {
   },
   "/sent": { 
     title: "Envoyés", 
-    apiEndpoint: "/api/emails",
-    useDatabase: true,
-    filter: (e) => e.status === "sent",
+    apiEndpoint: "/api/gmail/sent",
+    useDatabase: false,
   },
 };
 

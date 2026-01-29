@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { type Server } from "http";
 import { storage } from "./storage";
-import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailLabels, fetchGmailStats, checkGmailConnection } from "./gmail";
+import { fetchGmailInbox, fetchGmailStarred, fetchGmailDrafts, fetchGmailArchived, fetchGmailSent, fetchGmailLabels, fetchGmailStats, checkGmailConnection } from "./gmail";
 import { getAuthUrl, exchangeCodeForTokens, isGoogleConnected, disconnectGoogle, getOAuthConfig, getRedirectUri } from "./oauth";
 import { 
   getSupabaseNeedsReviewEmails, 
@@ -286,6 +286,16 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Gmail archived error:", error);
       res.status(500).json({ error: error.message || "Failed to fetch archived" });
+    }
+  });
+
+  app.get("/api/gmail/sent", async (req, res) => {
+    try {
+      const emails = await fetchGmailSent(50);
+      res.json(emails);
+    } catch (error: any) {
+      console.error("Gmail sent error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch sent emails" });
     }
   });
 

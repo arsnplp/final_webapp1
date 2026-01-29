@@ -204,7 +204,31 @@ export async function fetchGmailArchived(maxResults: number = 50) {
   const response = await gmail.users.messages.list({
     userId: 'me',
     maxResults,
-    q: '-in:inbox -in:trash -in:spam -in:draft',
+    q: '-in:inbox -in:trash -in:spam -in:draft -in:sent',
+  });
+
+  const messages = response.data.messages || [];
+  const emails = [];
+
+  for (const message of messages) {
+    const emailData = await gmail.users.messages.get({
+      userId: 'me',
+      id: message.id!,
+      format: 'full',
+    });
+    emails.push(parseEmailMessage(message, emailData));
+  }
+
+  return emails;
+}
+
+export async function fetchGmailSent(maxResults: number = 50) {
+  const gmail = await getGmailClient();
+  
+  const response = await gmail.users.messages.list({
+    userId: 'me',
+    maxResults,
+    labelIds: ['SENT'],
   });
 
   const messages = response.data.messages || [];
