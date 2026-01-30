@@ -449,7 +449,9 @@ function IntegrationsSection() {
 function SupabaseConfigCard() {
   const { toast } = useToast();
   const [databaseUrl, setDatabaseUrl] = useState("");
+  const [databasePassword, setDatabasePassword] = useState("");
   const [showUrl, setShowUrl] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
   
   const { data: config, isLoading: configLoading, refetch } = useQuery<{
@@ -472,7 +474,7 @@ function SupabaseConfigCard() {
   const isConnected = status?.supabase?.connected;
 
   const saveMutation = useMutation({
-    mutationFn: async (data: { databaseUrl: string }) => {
+    mutationFn: async (data: { databaseUrl: string; databasePassword: string }) => {
       const res = await fetch("/api/supabase/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -485,10 +487,11 @@ function SupabaseConfigCard() {
       return json;
     },
     onSuccess: () => {
-      toast({ title: "URL sauvegardée", description: "La connexion Supabase a été configurée avec succès." });
+      toast({ title: "Connexion réussie", description: "La base Supabase a été configurée avec succès." });
       refetch();
       queryClient.invalidateQueries({ queryKey: ["/api/integrations/status"] });
       setDatabaseUrl("");
+      setDatabasePassword("");
       setShowConfig(false);
     },
     onError: (error: Error) => {
@@ -577,7 +580,7 @@ function SupabaseConfigCard() {
           <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
-                Entrez l'URL de connexion de votre base Supabase. Vous la trouverez dans{" "}
+                Copiez l'URL de connexion depuis{" "}
                 <a 
                   href="https://supabase.com/dashboard/project/_/settings/database" 
                   target="_blank" 
@@ -586,37 +589,72 @@ function SupabaseConfigCard() {
                 >
                   Project Settings → Database → Connection string → URI
                 </a>
+                {" "}et entrez votre mot de passe séparément.
               </p>
             </div>
             
-            <div className="flex gap-2 flex-wrap">
-              <div className="flex-1 min-w-[250px]">
-                <Input
-                  type={showUrl ? "text" : "password"}
-                  placeholder="postgresql://user:password@host:port/database"
-                  value={databaseUrl}
-                  onChange={(e) => setDatabaseUrl(e.target.value)}
-                  data-testid="input-supabase-url"
-                />
+            <div className="space-y-3">
+              <div>
+                <label className="text-sm font-medium mb-1 block">URL de connexion</label>
+                <div className="flex gap-2 flex-wrap">
+                  <div className="flex-1 min-w-[250px]">
+                    <Input
+                      type={showUrl ? "text" : "password"}
+                      placeholder="postgresql://postgres:[YOUR-PASSWORD]@db.xxx.supabase.co:5432/postgres"
+                      value={databaseUrl}
+                      onChange={(e) => setDatabaseUrl(e.target.value)}
+                      data-testid="input-supabase-url"
+                    />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setShowUrl(!showUrl)}
+                    data-testid="button-toggle-url-visibility"
+                  >
+                    {showUrl ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Laissez [YOUR-PASSWORD] tel quel dans l'URL
+                </p>
               </div>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setShowUrl(!showUrl)}
-                data-testid="button-toggle-url-visibility"
-              >
-                {showUrl ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
+              
+              <div>
+                <label className="text-sm font-medium mb-1 block">Mot de passe de la base de données</label>
+                <div className="flex gap-2 flex-wrap">
+                  <div className="flex-1 min-w-[250px]">
+                    <Input
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Votre mot de passe Supabase"
+                      value={databasePassword}
+                      onChange={(e) => setDatabasePassword(e.target.value)}
+                      data-testid="input-supabase-password"
+                    />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setShowPassword(!showPassword)}
+                    data-testid="button-toggle-password-visibility"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Le mot de passe défini lors de la création du projet Supabase
+                </p>
+              </div>
             </div>
             
             <div className="flex gap-2 flex-wrap">
               <Button
-                onClick={() => saveMutation.mutate({ databaseUrl })}
-                disabled={!databaseUrl || saveMutation.isPending}
+                onClick={() => saveMutation.mutate({ databaseUrl, databasePassword })}
+                disabled={!databaseUrl || !databasePassword || saveMutation.isPending}
                 data-testid="button-save-supabase-url"
               >
                 {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Sauvegarder
+                Connecter
               </Button>
               {config?.hasStoredUrl && (
                 <AlertDialog>

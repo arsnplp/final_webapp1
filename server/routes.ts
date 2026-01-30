@@ -951,23 +951,52 @@ export async function registerRoutes(
   
   app.post("/api/supabase/config", async (req, res) => {
     try {
-      const { databaseUrl } = req.body;
+      const { databaseUrl, databasePassword } = req.body;
       
       if (!databaseUrl || typeof databaseUrl !== 'string' || databaseUrl.trim().length === 0) {
         return res.status(400).json({ error: "L'URL de la base de données est requise" });
       }
       
+      if (!databasePassword || typeof databasePassword !== 'string' || databasePassword.trim().length === 0) {
+        return res.status(400).json({ error: "Le mot de passe est requis" });
+      }
+      
       // Basic validation - just check it starts with postgres:// or postgresql://
-      // The actual URL parsing will handle special characters
       const trimmedUrl = databaseUrl.trim();
+      const trimmedPassword = databasePassword.trim();
+      
       if (!trimmedUrl.startsWith('postgres://') && !trimmedUrl.startsWith('postgresql://')) {
         return res.status(400).json({ 
           error: "L'URL doit commencer par postgresql:// ou postgres://" 
         });
       }
       
-      // Test the connection first (this will handle URL encoding internally)
-      const testResult = await testSupabaseConnectionWithUrl(trimmedUrl);
+      // Replace [YOUR-PASSWORD] or similar placeholders with the actual encoded password
+      const encodedPassword = encodeURIComponent(trimmedPassword);
+      let finalUrl = trimmedUrl;
+      
+      // Handle common placeholder patterns
+      if (trimmedUrl.includes('[YOUR-PASSWORD]')) {
+        finalUrl = trimmedUrl.replace('[YOUR-PASSWORD]', encodedPassword);
+      } else if (trimmedUrl.includes('[your-password]')) {
+        finalUrl = trimmedUrl.replace('[your-password]', encodedPassword);
+      } else if (trimmedUrl.includes('YOUR-PASSWORD')) {
+        finalUrl = trimmedUrl.replace('YOUR-PASSWORD', encodedPassword);
+      } else {
+        // Try to find and replace any password placeholder pattern like :placeholder@
+        // Match pattern: ://user:something@host
+        const match = trimmedUrl.match(/^(postgres(?:ql)?:\/\/[^:]+:)([^@]*)(@.+)$/);
+        if (match) {
+          finalUrl = match[1] + encodedPassword + match[3];
+        } else {
+          return res.status(400).json({ 
+            error: "Format d'URL non reconnu. L'URL doit contenir un placeholder de mot de passe comme [YOUR-PASSWORD]" 
+          });
+        }
+      }
+      
+      // Test the connection with the final URL
+      const testResult = await testSupabaseConnectionWithUrl(finalUrl);
       
       if (!testResult.connected) {
         return res.status(400).json({ 
@@ -975,13 +1004,13 @@ export async function registerRoutes(
         });
       }
       
-      // Save the URL to local config file (will auto-encode special characters)
-      setStoredSupabaseUrl(trimmedUrl);
+      // Save the final URL to local config file
+      setStoredSupabaseUrl(finalUrl);
       
       // Force reset the connection pool to use the new URL immediately
       await resetSupabaseConnection();
       
-      res.json({ success: true, message: "URL Supabase sauvegardée et connexion réussie" });
+      res.json({ success: true, message: "Base de données Supabase connectée avec succès" });
     } catch (error: any) {
       console.error("Supabase config save error:", error);
       res.status(500).json({ error: error.message || "Erreur lors de la sauvegarde" });
