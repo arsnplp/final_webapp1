@@ -189,9 +189,12 @@ export async function registerRoutes(
     try {
       let { clientId, clientSecret } = req.body;
       
-      // Clean up the values - remove any extra quotes or whitespace
+      // Clean up the values - remove quotes, whitespace, newlines, and any garbage characters
       if (clientId) {
-        clientId = String(clientId).trim().replace(/^["']+|["']+$/g, '');
+        // Remove all whitespace, newlines, quotes, and keep only valid characters
+        clientId = String(clientId)
+          .replace(/[\r\n\t\s]+/g, '') // Remove all whitespace including newlines
+          .replace(/^["']+|["']+$/g, ''); // Remove surrounding quotes
         
         // Validate Client ID format (should end with .apps.googleusercontent.com)
         if (!clientId.endsWith('.apps.googleusercontent.com')) {
@@ -205,7 +208,10 @@ export async function registerRoutes(
       }
       
       if (clientSecret) {
-        clientSecret = String(clientSecret).trim().replace(/^["']+|["']+$/g, '');
+        // Remove all whitespace, newlines, quotes, and keep only valid characters
+        clientSecret = String(clientSecret)
+          .replace(/[\r\n\t\s]+/g, '') // Remove all whitespace including newlines
+          .replace(/^["']+|["']+$/g, ''); // Remove surrounding quotes
         
         // Validate Client Secret format (should start with GOCSPX- and not contain JSON artifacts)
         if (!clientSecret.startsWith('GOCSPX-')) {
