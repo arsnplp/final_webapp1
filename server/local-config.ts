@@ -32,8 +32,13 @@ function writeConfig(config: LocalConfig): void {
 }
 
 export function getSupabaseUrl(): string | null {
+  // Priority: Environment variable > Local config file
+  // This allows Vercel/serverless deployments to use env vars
+  if (process.env.SUPABASE_DATABASE_URL) {
+    return process.env.SUPABASE_DATABASE_URL;
+  }
   const config = readConfig();
-  return config.supabaseUrl || process.env.SUPABASE_DATABASE_URL || null;
+  return config.supabaseUrl || null;
 }
 
 export function setSupabaseUrl(url: string): void {
@@ -49,8 +54,12 @@ export function deleteSupabaseUrl(): void {
 }
 
 export function getOpenAIApiKey(): string | null {
+  // Priority: Environment variable > Local config file
+  if (process.env.OPENAI_API_KEY) {
+    return process.env.OPENAI_API_KEY;
+  }
   const config = readConfig();
-  return config.openaiApiKey || process.env.OPENAI_API_KEY || null;
+  return config.openaiApiKey || null;
 }
 
 export function setOpenAIApiKey(key: string): void {
@@ -66,8 +75,12 @@ export function deleteOpenAIApiKey(): void {
 }
 
 export function getGoogleClientId(): string | null {
+  // Priority: Environment variable > Local config file
+  if (process.env.GOOGLE_CLIENT_ID) {
+    return process.env.GOOGLE_CLIENT_ID;
+  }
   const config = readConfig();
-  return config.googleClientId || process.env.GOOGLE_CLIENT_ID || null;
+  return config.googleClientId || null;
 }
 
 export function setGoogleClientId(clientId: string): void {
@@ -77,8 +90,12 @@ export function setGoogleClientId(clientId: string): void {
 }
 
 export function getGoogleClientSecret(): string | null {
+  // Priority: Environment variable > Local config file
+  if (process.env.GOOGLE_CLIENT_SECRET) {
+    return process.env.GOOGLE_CLIENT_SECRET;
+  }
   const config = readConfig();
-  return config.googleClientSecret || process.env.GOOGLE_CLIENT_SECRET || null;
+  return config.googleClientSecret || null;
 }
 
 export function setGoogleClientSecret(clientSecret: string): void {

@@ -42,6 +42,13 @@ This is an email management and automation dashboard application built with Reac
 ### Local Config File
 All credentials are stored in `.app-config.json` (gitignored for security). This file is automatically created when you configure integrations.
 
+### Vercel / Serverless Deployment
+For Vercel or other serverless platforms that don't support persistent files:
+- Set environment variables in the Vercel dashboard instead
+- Environment variables take priority over the local config file
+- Required variables: `SUPABASE_DATABASE_URL`
+- Optional: `OPENAI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+
 ## Recent Changes (January 2026)
 
 - **Zero-Config Installation**: Removed dependency on local PostgreSQL database. All configuration via Settings UI.
