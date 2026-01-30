@@ -32,13 +32,18 @@ function writeConfig(config: LocalConfig): void {
 }
 
 export function getSupabaseUrl(): string | null {
-  // Priority: Environment variable > Local config file
-  // This allows Vercel/serverless deployments to use env vars
+  // Priority: Local config file > Environment variable
+  // This allows users to configure via Settings UI and override env vars
+  // For serverless (Vercel) where files aren't persistent, env vars are used
+  const config = readConfig();
+  if (config.supabaseUrl) {
+    return config.supabaseUrl;
+  }
+  // Fallback to environment variable if no local config
   if (process.env.SUPABASE_DATABASE_URL) {
     return process.env.SUPABASE_DATABASE_URL;
   }
-  const config = readConfig();
-  return config.supabaseUrl || null;
+  return null;
 }
 
 export function setSupabaseUrl(url: string): void {
