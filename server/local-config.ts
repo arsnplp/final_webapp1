@@ -59,12 +59,17 @@ export function deleteSupabaseUrl(): void {
 }
 
 export function getOpenAIApiKey(): string | null {
-  // Priority: Environment variable > Local config file
+  // Priority: Local config file > Environment variable
+  // This allows users to configure via Settings UI and override env vars
+  const config = readConfig();
+  if (config.openaiApiKey) {
+    return config.openaiApiKey;
+  }
+  // Fallback to environment variable if no local config
   if (process.env.OPENAI_API_KEY) {
     return process.env.OPENAI_API_KEY;
   }
-  const config = readConfig();
-  return config.openaiApiKey || null;
+  return null;
 }
 
 export function setOpenAIApiKey(key: string): void {
@@ -80,12 +85,17 @@ export function deleteOpenAIApiKey(): void {
 }
 
 export function getGoogleClientId(): string | null {
-  // Priority: Environment variable > Local config file
+  // Priority: Local config file > Environment variable
+  // This allows users to configure via Settings UI and override env vars
+  const config = readConfig();
+  if (config.googleClientId) {
+    return config.googleClientId;
+  }
+  // Fallback to environment variable if no local config
   if (process.env.GOOGLE_CLIENT_ID) {
     return process.env.GOOGLE_CLIENT_ID;
   }
-  const config = readConfig();
-  return config.googleClientId || null;
+  return null;
 }
 
 export function setGoogleClientId(clientId: string): void {
@@ -95,12 +105,17 @@ export function setGoogleClientId(clientId: string): void {
 }
 
 export function getGoogleClientSecret(): string | null {
-  // Priority: Environment variable > Local config file
+  // Priority: Local config file > Environment variable
+  // This allows users to configure via Settings UI and override env vars
+  const config = readConfig();
+  if (config.googleClientSecret) {
+    return config.googleClientSecret;
+  }
+  // Fallback to environment variable if no local config
   if (process.env.GOOGLE_CLIENT_SECRET) {
     return process.env.GOOGLE_CLIENT_SECRET;
   }
-  const config = readConfig();
-  return config.googleClientSecret || null;
+  return null;
 }
 
 export function setGoogleClientSecret(clientSecret: string): void {
