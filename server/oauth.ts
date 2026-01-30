@@ -43,11 +43,19 @@ export async function getAuthUrl(req: any): Promise<string> {
   const redirectUri = getRedirectUri(req);
   const oauth2Client = await createOAuth2Client(redirectUri);
   
-  return oauth2Client.generateAuthUrl({
+  // Generate base URL with standard parameters
+  const baseUrl = oauth2Client.generateAuthUrl({
     access_type: 'offline',
     scope: SCOPES,
     prompt: 'select_account consent',
   });
+  
+  // Add authuser=-1 to force Google to show account picker without auto-selecting
+  // This prevents automatic login with cached account
+  const url = new URL(baseUrl);
+  url.searchParams.set('authuser', '-1');
+  
+  return url.toString();
 }
 
 export async function exchangeCodeForTokens(req: any, code: string) {
