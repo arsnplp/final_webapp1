@@ -46,7 +46,7 @@ export async function getAuthUrl(req: any): Promise<string> {
   return oauth2Client.generateAuthUrl({
     access_type: 'offline',
     scope: SCOPES,
-    prompt: 'consent',
+    prompt: 'select_account consent',
   });
 }
 
