@@ -88,6 +88,11 @@ function IntegrationsSection() {
   const [clientSecret, setClientSecret] = useState("");
   const [showConfig, setShowConfig] = useState(false);
   
+  // Generate callback URL client-side so it's always visible immediately
+  const clientSideCallbackUrl = typeof window !== 'undefined' 
+    ? `${window.location.origin}/api/auth/google/callback`
+    : "";
+  
   const { data: oauthStatus, isLoading: oauthLoading, refetch: refetchOAuth } = useQuery<{
     connected: boolean;
     email?: string;
@@ -241,17 +246,19 @@ function IntegrationsSection() {
                 <Label>URL de redirection actuelle (à ajouter dans Google Cloud)</Label>
                 <div className="flex gap-2">
                   <Input 
-                    value={oauthConfig?.callbackUrl || ""} 
+                    value={clientSideCallbackUrl} 
                     readOnly 
                     className="font-mono text-sm"
+                    data-testid="input-callback-url"
                   />
                   <Button 
                     variant="outline" 
                     size="icon"
                     onClick={() => {
-                      navigator.clipboard.writeText(oauthConfig?.callbackUrl || "");
+                      navigator.clipboard.writeText(clientSideCallbackUrl);
                       toast({ title: "Copié", description: "URL copiée dans le presse-papier" });
                     }}
+                    data-testid="button-copy-callback-url"
                   >
                     <FileText className="h-4 w-4" />
                   </Button>
