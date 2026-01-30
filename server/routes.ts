@@ -11,6 +11,7 @@ import {
   testSupabaseConnectionWithUrl,
   setStoredSupabaseUrl,
   getStoredSupabaseUrl,
+  resetSupabaseConnection,
   getEmailLabelMappings,
   getLabelEmailCounts,
   createSupabaseLabel,
@@ -25,7 +26,8 @@ import {
   getSupabaseCategoryDistribution,
   isSupabaseConfigured,
   getSupabaseSetting,
-  setSupabaseSetting
+  setSupabaseSetting,
+  deleteSupabaseOAuthToken
 } from "./supabase";
 import * as localConfig from "./local-config";
 import OpenAI from "openai";
@@ -220,6 +222,16 @@ export async function registerRoutes(
         
         // Save to local config file
         localConfig.setGoogleClientSecret(clientSecret);
+      }
+      
+      // Clear old OAuth tokens when credentials change - user needs to re-authenticate
+      if (clientId || clientSecret) {
+        try {
+          await deleteSupabaseOAuthToken("google");
+          console.log("[oauth] Cleared old Google OAuth tokens after credential update");
+        } catch (e) {
+          // Ignore errors - tokens might not exist yet
+        }
       }
       
       res.json({ success: true });
@@ -945,16 +957,17 @@ export async function registerRoutes(
         return res.status(400).json({ error: "L'URL de la base de données est requise" });
       }
       
-      // Validate URL format (accept postgresql:// or postgres://, with optional query params)
-      const urlPattern = /^postgres(ql)?:\/\/[^:]+:[^@]+@[^:]+:\d+\/[^?]+(\?.*)?$/;
-      if (!urlPattern.test(databaseUrl.trim())) {
+      // Basic validation - just check it starts with postgres:// or postgresql://
+      // The actual URL parsing will handle special characters
+      const trimmedUrl = databaseUrl.trim();
+      if (!trimmedUrl.startsWith('postgres://') && !trimmedUrl.startsWith('postgresql://')) {
         return res.status(400).json({ 
-          error: "Format d'URL invalide. L'URL doit être au format: postgresql://user:password@host:port/database" 
+          error: "L'URL doit commencer par postgresql:// ou postgres://" 
         });
       }
       
-      // Test the connection first
-      const testResult = await testSupabaseConnectionWithUrl(databaseUrl.trim());
+      // Test the connection first (this will handle URL encoding internally)
+      const testResult = await testSupabaseConnectionWithUrl(trimmedUrl);
       
       if (!testResult.connected) {
         return res.status(400).json({ 
@@ -962,8 +975,11 @@ export async function registerRoutes(
         });
       }
       
-      // Save the URL to local config file (no database needed)
-      setStoredSupabaseUrl(databaseUrl.trim());
+      // Save the URL to local config file (will auto-encode special characters)
+      setStoredSupabaseUrl(trimmedUrl);
+      
+      // Force reset the connection pool to use the new URL immediately
+      await resetSupabaseConnection();
       
       res.json({ success: true, message: "URL Supabase sauvegardée et connexion réussie" });
     } catch (error: any) {
@@ -975,6 +991,7 @@ export async function registerRoutes(
   app.delete("/api/supabase/config", async (req, res) => {
     try {
       setStoredSupabaseUrl(null);
+      await resetSupabaseConnection();
       res.json({ success: true, message: "URL Supabase supprimée" });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete Supabase config" });

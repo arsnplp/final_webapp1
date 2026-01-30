@@ -79,20 +79,82 @@ const supabaseSchema = {
 let supabasePool: pg.Pool | null = null;
 let supabaseDb: ReturnType<typeof drizzle> | null = null;
 let lastConnectionString: string | null = null;
+let authErrorCount = 0;
+const AUTH_ERROR_THRESHOLD = 5;
+
+// Reset the connection pool - clears all cached connections and forces reconnection
+export async function resetSupabaseConnection(): Promise<void> {
+  console.log("[supabase] Resetting connection pool...");
+  if (supabasePool) {
+    try {
+      await supabasePool.end();
+    } catch (e) {
+      // Ignore errors when closing pool
+    }
+  }
+  supabaseDb = null;
+  supabasePool = null;
+  lastConnectionString = null;
+  authErrorCount = 0;
+  console.log("[supabase] Connection pool reset complete");
+}
 
 export function setStoredSupabaseUrl(url: string | null) {
   if (url) {
-    localConfig.setSupabaseUrl(url);
+    // Auto-encode special characters in password if needed
+    const encodedUrl = encodePasswordInUrl(url);
+    localConfig.setSupabaseUrl(encodedUrl);
   } else {
     localConfig.deleteSupabaseUrl();
   }
-  // Force reconnection with new URL
+  // Force reconnection with new URL (synchronous reset)
   if (supabasePool) {
     supabasePool.end().catch(() => {});
   }
   supabaseDb = null;
   supabasePool = null;
   lastConnectionString = null;
+  authErrorCount = 0;
+}
+
+// Encode special characters in the password portion of a database URL
+function encodePasswordInUrl(url: string): string {
+  try {
+    // Try to parse the URL - if it works, the password is already properly encoded
+    new URL(url);
+    return url;
+  } catch {
+    // URL parsing failed, likely due to special chars in password
+    // Try to manually extract and encode the password
+    const match = url.match(/^(postgres(?:ql)?:\/\/)([^:]+):(.+)@(.+)$/);
+    if (match) {
+      const [, protocol, user, passwordAndRest] = match;
+      // Find the @ that separates password from host (last @ in passwordAndRest + host)
+      const lastAtIndex = passwordAndRest.lastIndexOf('@');
+      if (lastAtIndex === -1) {
+        // Simple case: password:host:port/db
+        const hostMatch = passwordAndRest.match(/^(.+?)@/);
+        if (!hostMatch) {
+          // No @ in password, the original match worked
+          const password = passwordAndRest.split('@')[0];
+          const host = match[4];
+          const encodedPassword = encodeURIComponent(password);
+          return `${protocol}${user}:${encodedPassword}@${host}`;
+        }
+      }
+    }
+    
+    // Fallback: try a more robust approach
+    // Match: protocol://user:password@host:port/database
+    const robustMatch = url.match(/^(postgres(?:ql)?:\/\/)([^:]+):(.*)@([^@]+:\d+\/.*)$/);
+    if (robustMatch) {
+      const [, protocol, user, password, hostAndDb] = robustMatch;
+      const encodedPassword = encodeURIComponent(password);
+      return `${protocol}${user}:${encodedPassword}@${hostAndDb}`;
+    }
+    
+    return url; // Return original if we can't parse it
+  }
 }
 
 export function getStoredSupabaseUrl(): string | null {
@@ -178,7 +240,9 @@ export function isSupabaseConfigured(): boolean {
 // Test connection with a specific URL (used during configuration)
 export async function testSupabaseConnectionWithUrl(url: string): Promise<{ connected: boolean; error?: string }> {
   try {
-    const config = parseSupabaseUrl(url);
+    // Auto-encode special characters in the URL before testing
+    const encodedUrl = encodePasswordInUrl(url);
+    const config = parseSupabaseUrl(encodedUrl);
     const testPool = new Pool({
       host: config.host,
       port: config.port,
