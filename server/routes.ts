@@ -189,12 +189,14 @@ export async function registerRoutes(
     try {
       let { clientId, clientSecret } = req.body;
       
-      // Clean up the values - remove quotes, whitespace, newlines, and any garbage characters
+      // Clean up the values - remove quotes, whitespace, newlines, URLs, and any garbage characters
       if (clientId) {
-        // Remove all whitespace, newlines, quotes, and keep only valid characters
+        // Remove all whitespace, newlines, quotes, URL prefixes, and trailing slashes
         clientId = String(clientId)
           .replace(/[\r\n\t\s]+/g, '') // Remove all whitespace including newlines
-          .replace(/^["']+|["']+$/g, ''); // Remove surrounding quotes
+          .replace(/^["']+|["']+$/g, '') // Remove surrounding quotes
+          .replace(/^https?:\/\//i, '') // Remove http:// or https:// prefix
+          .replace(/\/+$/, ''); // Remove trailing slashes
         
         // Validate Client ID format (should end with .apps.googleusercontent.com)
         if (!clientId.endsWith('.apps.googleusercontent.com')) {
