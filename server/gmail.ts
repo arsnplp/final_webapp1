@@ -1,67 +1,15 @@
 import { google } from 'googleapis';
 import { getGmailClientFromDB, isGoogleConnected } from './oauth';
 
-let replitConnectionSettings: any;
-
-async function getReplitAccessToken() {
-  if (replitConnectionSettings && replitConnectionSettings.settings.expires_at && new Date(replitConnectionSettings.settings.expires_at).getTime() > Date.now()) {
-    return replitConnectionSettings.settings.access_token;
-  }
-  
-  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
-  const xReplitToken = process.env.REPL_IDENTITY 
-    ? 'repl ' + process.env.REPL_IDENTITY 
-    : process.env.WEB_REPL_RENEWAL 
-    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
-    : null;
-
-  if (!xReplitToken || !hostname) {
-    return null;
-  }
-
-  try {
-    replitConnectionSettings = await fetch(
-      'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=google-mail',
-      {
-        headers: {
-          'Accept': 'application/json',
-          'X_REPLIT_TOKEN': xReplitToken
-        }
-      }
-    ).then(res => res.json()).then(data => data.items?.[0]);
-
-    const accessToken = replitConnectionSettings?.settings?.access_token || replitConnectionSettings?.settings?.oauth?.credentials?.access_token;
-    return accessToken || null;
-  } catch {
-    return null;
-  }
-}
-
 export async function getGmailClient() {
-  try {
-    return await getGmailClientFromDB();
-  } catch {
-    const replitToken = await getReplitAccessToken();
-    if (replitToken) {
-      const oauth2Client = new google.auth.OAuth2();
-      oauth2Client.setCredentials({ access_token: replitToken });
-      return google.gmail({ version: 'v1', auth: oauth2Client });
-    }
-    throw new Error('Gmail not connected. Please connect your Google account in Settings.');
-  }
+  return await getGmailClientFromDB();
 }
 
 export async function checkGmailConnection(): Promise<{ connected: boolean; email?: string; source?: string }> {
   const dbConnection = await isGoogleConnected();
   if (dbConnection.connected) {
-    return { ...dbConnection, source: 'database' };
+    return { ...dbConnection, source: 'oauth' };
   }
-  
-  const replitToken = await getReplitAccessToken();
-  if (replitToken) {
-    return { connected: true, source: 'replit' };
-  }
-  
   return { connected: false };
 }
 

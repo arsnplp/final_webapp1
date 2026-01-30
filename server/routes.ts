@@ -1044,7 +1044,7 @@ export async function registerRoutes(
     }
   });
 
-  // AI text improvement route (uses local config, Replit AI Integrations, or env var)
+  // AI text improvement route (uses local config or OPENAI_API_KEY env var)
   app.post("/api/ai/boost-message", async (req, res) => {
     try {
       const { message } = req.body;
@@ -1053,22 +1053,8 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Le message est requis" });
       }
       
-      // Priority: 1. Local config key, 2. Replit AI Integrations, 3. OPENAI_API_KEY env var
-      let apiKey = "";
-      let baseURL: string | undefined = undefined;
-      
-      // Check for stored key first (from local config)
-      const storedKey = localConfig.getOpenAIApiKey();
-      if (storedKey && !storedKey.includes('env.')) {
-        apiKey = storedKey;
-      } else if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
-        // Replit AI Integrations
-        apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
-        baseURL = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
-      } else if (process.env.OPENAI_API_KEY) {
-        // Direct env var
-        apiKey = process.env.OPENAI_API_KEY;
-      }
+      // Get OpenAI API key (localConfig checks env var first, then local config file)
+      const apiKey = localConfig.getOpenAIApiKey();
       
       if (!apiKey) {
         return res.status(400).json({ 
@@ -1078,11 +1064,10 @@ export async function registerRoutes(
       
       const openai = new OpenAI({
         apiKey,
-        baseURL,
       });
       
       const response = await openai.chat.completions.create({
-        model: baseURL ? "gpt-5-mini" : "gpt-4o-mini", // Use gpt-5-mini for Replit, gpt-4o-mini for direct OpenAI
+        model: "gpt-4o-mini",
         max_completion_tokens: 1024,
         messages: [
           {
